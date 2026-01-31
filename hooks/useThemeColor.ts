@@ -4,7 +4,23 @@
  */
 
 import { useColorScheme } from 'react-native';
-import { Colors } from 'react-native/Libraries/NewAppScreen';
+
+const Colors = {
+  light: {
+    text: '#000',
+    background: '#fff',
+    tint: '#2f95dc',
+    tabIconDefault: '#ccc',
+    tabIconSelected: '#2f95dc',
+  },
+  dark: {
+    text: '#fff',
+    background: '#000',
+    tint: '#fff',
+    tabIconDefault: '#ccc',
+    tabIconSelected: '#fff',
+  },
+};
 
 export function useThemeColor(
   props: { light?: string; dark?: string },

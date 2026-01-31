@@ -1,4 +1,11 @@
-import { ScrollView, Text, View, Image, Alert, KeyboardAvoidingView } from 'react-native'
+import {
+  ScrollView,
+  Text,
+  View,
+  Image,
+  Alert,
+  KeyboardAvoidingView
+} from 'react-native'
 import { useState } from 'react'
 import { Link, useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -14,12 +21,12 @@ const SignIn = () => {
   const { setUser, setIsLoggedIn } = useGlobalContext()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [form, setForm] = useState({
-    email:'',
+    email: '',
     password: ''
   })
 
   const submit = async () => {
-    if (form.email === "" || form.password === "") {
+    if (form.email === '' || form.password === '') {
       Alert.alert('Error', 'Please fill in all the fields')
     }
     setIsSubmitting(true)
@@ -28,57 +35,57 @@ const SignIn = () => {
       const result = await getCurrentUser()
       setUser(result)
       setIsLoggedIn(true)
-      Alert.alert("Success", "User signed in successfully")
-      router.replace("/home")
+      Alert.alert('Success', 'User signed in successfully')
+      router.replace('/home')
     } catch (error) {
-      Alert.alert('Error', error.message);
+      Alert.alert('Error', error.message)
     } finally {
-      setIsSubmitting(false)  
+      setIsSubmitting(false)
     }
   }
-  
+
   return (
-    <SafeAreaView className="bg-primary h-full">
+    <SafeAreaView className='bg-primary h-full'>
       <ScrollView>
-        <KeyboardAvoidingView 
-          behavior='padding' 
-          className="w-full flex justify-center min-h-[77vh] px-4 my-6"
+        <KeyboardAvoidingView
+          behavior='padding'
+          className='w-full flex justify-center min-h-[77vh] px-4 my-6'
         >
-          <Image 
+          <Image
             source={images.logo}
-            resizeMode="contain"
-            className="w-[115px] h-[34px]"
+            resizeMode='contain'
+            className='w-[115px] h-[34px]'
           />
-          <Text className="text-2xl text-white font-semibold mt-10 font-psemibold">
+          <Text className='text-2xl text-white font-semibold mt-10 font-psemibold'>
             Log in to Aora
           </Text>
-        
+
           <FormField
-            title="Email"
+            title='Email'
             value={form.email}
-            handleChangeText={(e) => setForm({ ...form, email: e})}
-            otherStyles="mt-7"
-            keyboardType="email-address"
+            handleChangeText={(e) => setForm({ ...form, email: e })}
+            otherStyles='mt-7'
+            keyboardType='email-address'
           />
           <FormField
-            title="Password"
+            title='Password'
             value={form.password}
-            handleChangeText={(e) => setForm({ ...form, password: e})}
-            otherStyles="mt-7"
+            handleChangeText={(e) => setForm({ ...form, password: e })}
+            otherStyles='mt-7'
           />
           <CustomButton
-            title="Sign In"
+            title='Sign In'
             handlePress={submit}
-            containerStyles="mt-7"
+            containerStyles='mt-7'
             isLoading={isSubmitting}
           />
-          <View className="justify-center pt-5 flex-row gap-2">
-            <Text className="text-sm text-gray-100 font-pregular">
-              Don't have account?
+          <View className='justify-center pt-5 flex-row gap-2'>
+            <Text className='text-sm text-gray-100 font-pregular'>
+              Don&apos;t have account?
             </Text>
-            <Link 
-              href="/sign-up" 
-              className="text-sm font-psemibold text-secondary underline"
+            <Link
+              href='/sign-up'
+              className='text-sm font-psemibold text-secondary underline'
             >
               Sign up
             </Link>

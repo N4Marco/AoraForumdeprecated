@@ -1,5 +1,12 @@
-import { Alert, FlatList, Image, RefreshControl, Text, View } from 'react-native'
-import React, { useState } from 'react'
+import {
+  Alert,
+  FlatList,
+  Image,
+  RefreshControl,
+  Text,
+  View
+} from 'react-native'
+import { useState } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import CustomButton from '../../components/CustomButton'
@@ -12,37 +19,40 @@ const ModerationCard = ({ item, onApprove, isApproving }) => {
   const creatorAvatar = item?.creator?.avatar
 
   return (
-    <View className="bg-black-100 border border-black-200 rounded-2xl p-4 mb-4">
-      <View className="flex-row items-center">
+    <View className='bg-black-100 border border-black-200 rounded-2xl p-4 mb-4'>
+      <View className='flex-row items-center'>
         {item?.thumbnail ? (
           <Image
             source={{ uri: item.thumbnail }}
-            className="w-24 h-16 rounded-lg"
-            resizeMode="cover"
+            className='w-24 h-16 rounded-lg'
+            resizeMode='cover'
           />
         ) : (
-          <View className="w-24 h-16 rounded-lg bg-black-200" />
+          <View className='w-24 h-16 rounded-lg bg-black-200' />
         )}
-        <View className="flex-1 ml-3">
-          <Text className="text-white font-psemibold text-base" numberOfLines={2}>
+        <View className='flex-1 ml-3'>
+          <Text
+            className='text-white font-psemibold text-base'
+            numberOfLines={2}
+          >
             {item?.title || 'Untitled post'}
           </Text>
-          <View className="flex-row items-center mt-2">
+          <View className='flex-row items-center mt-2'>
             {creatorAvatar ? (
               <Image
                 source={{ uri: creatorAvatar }}
-                className="w-5 h-5 rounded-full"
-                resizeMode="cover"
+                className='w-5 h-5 rounded-full'
+                resizeMode='cover'
               />
             ) : (
-              <View className="w-5 h-5 rounded-full bg-black-200" />
+              <View className='w-5 h-5 rounded-full bg-black-200' />
             )}
-            <Text className="text-xs text-gray-100 ml-2" numberOfLines={1}>
+            <Text className='text-xs text-gray-100 ml-2' numberOfLines={1}>
               {creatorName}
             </Text>
           </View>
           {!!item?.prompt && (
-            <Text className="text-xs text-gray-200 mt-2" numberOfLines={2}>
+            <Text className='text-xs text-gray-200 mt-2' numberOfLines={2}>
               {item.prompt}
             </Text>
           )}
@@ -52,7 +62,7 @@ const ModerationCard = ({ item, onApprove, isApproving }) => {
       <CustomButton
         title={isApproving ? 'Approving...' : 'Approve Post'}
         handlePress={() => onApprove(item.$id)}
-        containerStyles="mt-4"
+        containerStyles='mt-4'
         isLoading={isApproving}
       />
     </View>
@@ -64,7 +74,11 @@ const Bookmark = () => {
   const role = (user?.role || '').toLowerCase()
   const isAdmin = role === 'admin'
 
-  const { data: pendingPosts, isLoading, refetch } = useAppwrite(() => {
+  const {
+    data: pendingPosts,
+    isLoading,
+    refetch
+  } = useAppwrite(() => {
     if (!isAdmin) return Promise.resolve([])
     return getPendingPosts()
   })
@@ -93,7 +107,7 @@ const Bookmark = () => {
   }
 
   return (
-    <SafeAreaView className="bg-primary h-full">
+    <SafeAreaView className='bg-primary h-full'>
       <FlatList
         data={isAdmin ? pendingPosts : []}
         keyExtractor={(item) => item.$id}
@@ -105,34 +119,34 @@ const Bookmark = () => {
           />
         )}
         ListHeaderComponent={() => (
-          <View className="px-4 pt-6 pb-4">
-            <Text className="text-2xl text-white font-psemibold">
+          <View className='px-4 pt-6 pb-4'>
+            <Text className='text-2xl text-white font-psemibold'>
               Moderation
             </Text>
-            <Text className="text-sm text-gray-100 mt-1">
+            <Text className='text-sm text-gray-100 mt-1'>
               Role: {user?.role || 'member'}
             </Text>
-            <View className="mt-4 p-4 bg-black-100 border border-black-200 rounded-xl">
-              <Text className="text-sm text-gray-100">
+            <View className='mt-4 p-4 bg-black-100 border border-black-200 rounded-xl'>
+              <Text className='text-sm text-gray-100'>
                 {isAdmin
                   ? 'RBAC: Admins receive moderator permissions to approve posts.'
                   : 'Access denied. Only admin accounts can moderate posts.'}
               </Text>
             </View>
             {isAdmin && isLoading && (
-              <Text className="text-xs text-gray-200 mt-3">
+              <Text className='text-xs text-gray-200 mt-3'>
                 Loading pending posts...
               </Text>
             )}
           </View>
         )}
         ListEmptyComponent={() => (
-          <View className="px-4 pb-12">
-            <View className="bg-black-100 border border-black-200 rounded-2xl p-6 items-center">
-              <Text className="text-white font-psemibold text-base">
+          <View className='px-4 pb-12'>
+            <View className='bg-black-100 border border-black-200 rounded-2xl p-6 items-center'>
+              <Text className='text-white font-psemibold text-base'>
                 {isAdmin ? 'No pending posts' : 'Restricted area'}
               </Text>
-              <Text className="text-gray-100 text-sm mt-2 text-center">
+              <Text className='text-gray-100 text-sm mt-2 text-center'>
                 {isAdmin
                   ? 'All posts have been approved.'
                   : 'Log in with an admin role to approve posts.'}

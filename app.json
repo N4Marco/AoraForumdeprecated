@@ -31,7 +31,9 @@
     },
     "plugins": [
       "expo-router",
-      "expo-updates"
+      "expo-updates",
+      "expo-video",
+      "expo-audio"
     ],
     "experiments": {
       "typedRoutes": true

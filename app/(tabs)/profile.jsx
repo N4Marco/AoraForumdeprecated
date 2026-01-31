@@ -24,61 +24,59 @@ const Profile = () => {
     setUser(null)
     setIsLoggedIn(false)
 
-    router.replace("/sign-in")
+    router.replace('/sign-in')
   }
 
   return (
-    <SafeAreaView className="bg-primary h-full">
+    <SafeAreaView className='bg-primary h-full'>
       <FlatList
         data={posts}
         keyExtractor={(item) => item.$id}
-        renderItem={({ item }) => ( 
-          <VideoCard video={item}/>
-        )}
+        renderItem={({ item }) => <VideoCard video={item} />}
         ListHeaderComponent={() => (
-          <View className="w-full justify-end items-center mt-6 mb-2 px-4">
+          <View className='w-full justify-end items-center mt-6 mb-2 px-4'>
             <TouchableOpacity
-              className="w-full items-end mb-10"
-              onPress={ logout }
+              className='w-full items-end mb-10'
+              onPress={logout}
             >
-              <Image 
+              <Image
                 source={icons.logout}
                 resizeMode='contain'
-                className="w-6 h-6"
+                className='w-6 h-6'
               />
             </TouchableOpacity>
-            <View className="w-16 h-16 border border-secondary rounded-lg justify-center items-center">
+            <View className='w-16 h-16 border border-secondary rounded-lg justify-center items-center'>
               <Image
                 source={{ uri: user?.avatar }}
-                className="w-[90%] h-[90%] rounded-lg"
+                className='w-[90%] h-[90%] rounded-lg'
                 resizeMode='cover'
               />
             </View>
 
             <InforBox
               title={user?.username}
-              containerStyles="mt-5"
-              titleStyles="text-lg"
+              containerStyles='mt-5'
+              titleStyles='text-lg'
             />
-            <View className="mt-5 flex-row">
+            <View className='mt-5 flex-row'>
               <InforBox
                 title={posts.length || 0}
-                subTitle="Posts"
-                containerStyles="mr-10"
-                titleStyle="text-xl"
+                subTitle='Posts'
+                containerStyles='mr-10'
+                titleStyle='text-xl'
               />
               <InforBox
-                title="1.2k"
-                subTitle="Followers"
-                titleStyle="text-xl"
+                title='1.2k'
+                subTitle='Followers'
+                titleStyle='text-xl'
               />
             </View>
           </View>
         )}
-        ListEmptyComponent={()=> (
+        ListEmptyComponent={() => (
           <EmptyState
-            title="No video"
-            subtitle="You have no video created yet"
+            title='No video'
+            subtitle='You have no video created yet'
           />
         )}
       />
