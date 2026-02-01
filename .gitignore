@@ -20,3 +20,5 @@ expo-env.d.ts
 # @end expo-cli
 
 .env
+mynote.txt
+.idea/

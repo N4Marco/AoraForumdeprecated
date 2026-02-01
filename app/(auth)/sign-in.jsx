@@ -1,14 +1,15 @@
 import {
-  ScrollView,
   Text,
   View,
   Image,
   Alert,
-  KeyboardAvoidingView
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView
 } from 'react-native'
 import { useState } from 'react'
 import { Link, useRouter } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 
 import { images } from '../../constants'
 import { getCurrentUser, signIn } from '../../lib/appwrite'
@@ -28,6 +29,7 @@ const SignIn = () => {
   const submit = async () => {
     if (form.email === '' || form.password === '') {
       Alert.alert('Error', 'Please fill in all the fields')
+      return
     }
     setIsSubmitting(true)
     try {
@@ -35,7 +37,6 @@ const SignIn = () => {
       const result = await getCurrentUser()
       setUser(result)
       setIsLoggedIn(true)
-      Alert.alert('Success', 'User signed in successfully')
       router.replace('/home')
     } catch (error) {
       Alert.alert('Error', error.message)
@@ -45,54 +46,66 @@ const SignIn = () => {
   }
 
   return (
-    <SafeAreaView className='bg-primary h-full'>
-      <ScrollView>
+    <SafeAreaProvider>
+      <SafeAreaView className='bg-primary h-full'>
         <KeyboardAvoidingView
-          behavior='padding'
-          className='w-full flex justify-center min-h-[77vh] px-4 my-6'
+          behavior={Platform.OS === 'ios' ? 'position' : 'height'}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? -150 : 0}
+          style={{ flex: 1 }}
         >
-          <Image
-            source={images.logo}
-            resizeMode='contain'
-            className='w-[115px] h-[34px]'
-          />
-          <Text className='text-2xl text-white font-semibold mt-10 font-psemibold'>
-            Log in to Aora
-          </Text>
+          <ScrollView
+            className='w-full'
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps='handled'
+            contentContainerStyle={{
+              flexGrow: 1
+            }}
+          >
+            <View className='w-full justify-center px-4 my-6 min-h-[77vh]'>
+              <Image
+                source={images.logo}
+                resizeMode='contain'
+                className='w-[115px] h-[34px]'
+              />
+              <Text className='text-2xl text-white font-semibold mt-10 font-psemibold'>
+                Log in to Aora
+              </Text>
+              <FormField
+                title='Email'
+                value={form.email}
+                handleChangeText={(e) => setForm({ ...form, email: e })}
+                otherStyles='mt-7'
+                keyboardType='email-address'
+              />
+              <FormField
+                title='Password'
+                value={form.password}
+                handleChangeText={(e) => setForm({ ...form, password: e })}
+                otherStyles='mt-7'
+              />
 
-          <FormField
-            title='Email'
-            value={form.email}
-            handleChangeText={(e) => setForm({ ...form, email: e })}
-            otherStyles='mt-7'
-            keyboardType='email-address'
-          />
-          <FormField
-            title='Password'
-            value={form.password}
-            handleChangeText={(e) => setForm({ ...form, password: e })}
-            otherStyles='mt-7'
-          />
-          <CustomButton
-            title='Sign In'
-            handlePress={submit}
-            containerStyles='mt-7'
-            isLoading={isSubmitting}
-          />
-          <View className='justify-center pt-5 flex-row gap-2'>
-            <Text className='text-sm text-gray-100 font-pregular'>
-              Don&apos;t have account?
-            </Text>
-            <Link
-              href='/sign-up'
-              className='text-sm font-psemibold text-secondary underline'
-            >
-              Sign up
-            </Link>
-          </View>
+              <CustomButton
+                title='Sign In'
+                handlePress={submit}
+                containerStyles='mt-7'
+                isLoading={isSubmitting}
+              />
+              <View className='justify-center pt-5 flex-row gap-2'>
+                <Text className='text-sm text-gray-100 font-pregular'>
+                  Don&apos;t have account?
+                </Text>
+                <Link
+                  href='/sign-up'
+                  className='text-sm font-psemibold text-secondary underline'
+                >
+                  Sign up
+                </Link>
+              </View>
+            </View>
+          </ScrollView>
         </KeyboardAvoidingView>
-      </ScrollView>
-    </SafeAreaView>
+      </SafeAreaView>
+    </SafeAreaProvider>
   )
 }
 

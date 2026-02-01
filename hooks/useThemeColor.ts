@@ -3,7 +3,7 @@
  * https://docs.expo.dev/guides/color-schemes/
  */
 
-import { useColorScheme } from 'react-native';
+import { useColorScheme } from 'react-native'
 
 const Colors = {
   light: {
@@ -11,27 +11,27 @@ const Colors = {
     background: '#fff',
     tint: '#2f95dc',
     tabIconDefault: '#ccc',
-    tabIconSelected: '#2f95dc',
+    tabIconSelected: '#2f95dc'
   },
   dark: {
     text: '#fff',
     background: '#000',
     tint: '#fff',
     tabIconDefault: '#ccc',
-    tabIconSelected: '#fff',
-  },
-};
+    tabIconSelected: '#fff'
+  }
+}
 
 export function useThemeColor(
   props: { light?: string; dark?: string },
   colorName: keyof typeof Colors.light & keyof typeof Colors.dark
 ) {
-  const theme = useColorScheme() ?? 'light';
-  const colorFromProps = props[theme];
+  const theme = useColorScheme() ?? 'light'
+  const colorFromProps = props[theme]
 
   if (colorFromProps) {
-    return colorFromProps;
+    return colorFromProps
   } else {
-    return Colors[theme][colorName];
+    return Colors[theme][colorName]
   }
 }

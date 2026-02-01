@@ -33,7 +33,7 @@ const TrendingItem = ({ activeItem, item }) => {
 
   return (
     <Animatable.View
-      className=''
+      className='h-full'
       animation={activeItem === item.$id ? zoomIn : zoomOut}
       duration={500}
     >

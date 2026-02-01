@@ -14,7 +14,7 @@ import { router } from 'expo-router'
 import FormField from '../../components/FormField'
 import CustomButton from '../../components/CustomButton'
 import { icons } from '../../constants'
-import { createVideo } from '../../lib/appwrite'
+import { createPost } from '../../lib/appwrite'
 import { useGlobalContext } from '../../context/GlobalProvider'
 import { VideoView } from 'expo-video'
 
@@ -52,7 +52,7 @@ const Create = () => {
     setUpLoading(true)
 
     try {
-      await createVideo({
+      await createPost({
         ...form,
         userId: user.$id
       })

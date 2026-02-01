@@ -1,3 +1,5 @@
+import '../assets/styles/global.css'
+
 import { useEffect } from 'react'
 import { SplashScreen, Stack } from 'expo-router'
 import { useFonts } from 'expo-font'

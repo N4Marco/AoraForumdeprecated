@@ -11,15 +11,15 @@ module.exports = defineConfig([
   },
   {
     rules: {
-      "prettier/prettier": [
-        "error",
+      'prettier/prettier': [
+        'error',
         {
-          singleQuote: true, // Bắt buộc dùng nháy đơn
+          singleQuote: true,
           jsxSingleQuote: true, // Bắt buộc dùng nháy đơn trong cả JSX (thuộc tính của thẻ)
           semi: false, // Không dùng ;
           trailingComma: 'none' // không thêm , ở cuối phần tử trong danh sách
         }
-      ],
+      ]
     }
   }
-]);
+])

@@ -12,6 +12,8 @@ const FormField = ({
 }) => {
   const [showPassword, setShowPassword] = useState(false)
 
+  const isSecure = title === 'Password' && !showPassword
+
   return (
     <View className={`space-y-2 ${otherStyles}`}>
       <Text className='text-base text-gray-100 font-pmedium'>{title}</Text>
@@ -22,7 +24,7 @@ const FormField = ({
           placeholder={placeholder}
           placeholderTextColor='#7B7B8B'
           onChangeText={handleChangeText}
-          secureTextEntry={title === 'Password' && !showPassword}
+          secureTextEntry={isSecure}
           {...props}
         />
 

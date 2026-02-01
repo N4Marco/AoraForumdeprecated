@@ -1,5 +1,5 @@
 import { RefreshControl, FlatList, Image, Text, View } from 'react-native'
-import React, { useState } from 'react'
+import { useState } from 'react'
 
 import { SafeAreaView } from 'react-native-safe-area-context'
 
@@ -56,7 +56,7 @@ const Home = () => {
             <SearchInput />
 
             <View className='w-full flex-1'>
-              <Text className='text-lg font-pregular text-gray-100'>
+              <Text className='text-lg font-pregular text-gray-100 my-5'>
                 Just Uploading
               </Text>
               <Trending posts={newestPosts ?? []} />

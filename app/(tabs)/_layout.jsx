@@ -13,8 +13,9 @@ const TabIcon = ({ icon, color, name, focused }) => {
         className='w-6 h-6'
       />
       <Text
+        numberOfLines={1}
         className={`${focused ? 'font-psemibold' : 'font-pregular'} text-xs`}
-        style={{ color: color }}
+        style={{ width: '100%', color: color }}
       >
         {name}
       </Text>
