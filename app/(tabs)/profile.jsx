@@ -12,6 +12,7 @@ import InforBox from '../../components/InforBox'
 import { getUserPosts, signOut } from '../../lib/appwrite'
 import useAppwrite from '../../lib/useAppwrite'
 import { useGlobalContext } from '../../context/GlobalProvider'
+import Toast from 'react-native-toast-message'
 
 const Profile = () => {
   const router = useRouter()
@@ -25,6 +26,12 @@ const Profile = () => {
     setIsLoggedIn(false)
 
     router.replace('/sign-in')
+
+    Toast.show({
+      type: 'success',
+      text1: 'Success',
+      text2: 'Logout'
+    })
   }
 
   return (

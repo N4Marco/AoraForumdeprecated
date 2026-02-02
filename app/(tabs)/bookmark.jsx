@@ -1,13 +1,7 @@
-import {
-  Alert,
-  FlatList,
-  Image,
-  RefreshControl,
-  Text,
-  View
-} from 'react-native'
+import { FlatList, Image, RefreshControl, Text, View } from 'react-native'
 import { useState } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import Toast from 'react-native-toast-message'
 
 import CustomButton from '../../components/CustomButton'
 import { useGlobalContext } from '../../context/GlobalProvider'
@@ -97,10 +91,18 @@ const Bookmark = () => {
     setApprovingId(postId)
     try {
       await approvePost(postId)
-      Alert.alert('Success', 'Post approved successfully')
+      Toast.show({
+        type: 'success',
+        text1: 'Success',
+        text2: 'Post approved successfully'
+      })
       await refetch()
     } catch (error) {
-      Alert.alert('Error', error.message)
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: error.message
+      })
     } finally {
       setApprovingId(null)
     }

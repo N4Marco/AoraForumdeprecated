@@ -1,6 +1,7 @@
-import { TextInput, Image, TouchableOpacity, View, Alert } from 'react-native'
+import { TextInput, Image, TouchableOpacity, View } from 'react-native'
 import { useState } from 'react'
 import { router, usePathname } from 'expo-router'
+import Toast from 'react-native-toast-message'
 
 import { icons } from '../constants'
 
@@ -20,10 +21,11 @@ const SearchInput = ({ initialsQuery }) => {
         className='w-20 h-full rounded-[50%] items-center justify-center'
         onPress={() => {
           if (!query) {
-            return Alert.alert(
-              'Missing query',
-              'Please input something to search results across database '
-            )
+            return Toast.show({
+              type: 'info',
+              text1: 'Missing query',
+              text2: 'Please input something to search results across database '
+            })
           }
           if (pathName.startsWith('/search')) router.setParams({ query })
           else router.push(`/search/${query}`)

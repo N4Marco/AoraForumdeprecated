@@ -16,6 +16,7 @@ import poppinMedium from '../assets/fonts/Poppins-Medium.ttf'
 import poppinRegular from '../assets/fonts/Poppins-Regular.ttf'
 import poppinSemiBold from '../assets/fonts/Poppins-SemiBold.ttf'
 import poppinThin from '../assets/fonts/Poppins-Thin.ttf'
+import GlobalToast from '../components/GlobalToast'
 
 const RootLayout = () => {
   const [fontsLoaded, error] = useFonts({
@@ -45,6 +46,7 @@ const RootLayout = () => {
         <Stack.Screen name='(tabs)' options={{ headerShown: false }} />
         <Stack.Screen name='search/[query]' options={{ headerShown: false }} />
       </Stack>
+      <GlobalToast />
     </GlobalProvider>
   )
 }

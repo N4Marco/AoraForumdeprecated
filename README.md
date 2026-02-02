@@ -33,6 +33,8 @@
 - **react-native-worklets (0.5.1)**: Code JS nhỏ chạy trực tiếp trên UI Thread không qua bridge
 - **react-native-css-interop (0.2.1)**: Tiêm thuộc tính className vào các component của Native Wind và các component bên thứ 3 viết cho Native Wind
 - **@react-navigation/native (7.1.28)**: Quản lý chuyển cảnh, lưu lịch sử navigate, truyền dữ liệu qua nhiều màn, hoặc là stack các màn, side nav,...
+- **react-native-keyboard-aware-scroll-view (0.9.5)**: Component cho việc kết hợp giữa ScrollView và KeyboardAvoidingView, vì dùng 2 cái component của React Native thì còn lâu bạn mới chỉnh đúng ý
+-- **react-native-toast-message (2.3.3)**: Thay thế cho Alert xấu v l của hệ thống
 
 ## 🧱 Backend
 - **appwrite (13.0.2)**: backend framework đi thuê

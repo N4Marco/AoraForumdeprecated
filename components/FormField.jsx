@@ -6,8 +6,8 @@ const FormField = ({
   title,
   value,
   placeholder,
-  handleChangeText,
   otherStyles,
+  onChangeText,
   ...props
 }) => {
   const [showPassword, setShowPassword] = useState(false)
@@ -16,15 +16,15 @@ const FormField = ({
 
   return (
     <View className={`space-y-2 ${otherStyles}`}>
-      <Text className='text-base text-gray-100 font-pmedium'>{title}</Text>
+      <Text className='text-base text-gray-100 font-pmedium mb-2'>{title}</Text>
       <View className='border-2 border-black-200 w-full h-16 bg-black-100 rounded-2xl focus:border-secondary items-center flex flex-row'>
         <TextInput
           className='flex-1 text-white px-4 font-psemibold text-sm'
           value={value}
           placeholder={placeholder}
           placeholderTextColor='#7B7B8B'
-          onChangeText={handleChangeText}
           secureTextEntry={isSecure}
+          onChangeText={onChangeText}
           {...props}
         />
 

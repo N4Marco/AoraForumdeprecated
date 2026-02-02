@@ -3,13 +3,13 @@ import {
   TouchableOpacity,
   View,
   Image,
-  Alert,
   ScrollView
 } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
 import { useState } from 'react'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
+import Toast from 'react-native-toast-message'
 
 import FormField from '../../components/FormField'
 import CustomButton from '../../components/CustomButton'
@@ -46,7 +46,10 @@ const Create = () => {
 
   const submit = async () => {
     if (!form.prompt || !form.title || !form.thumbnail || !form.video) {
-      Alert.alert('Please fill in all the fields')
+      Toast.show({
+        type: 'error',
+        text1: 'Please fill in all the fields'
+      })
     }
 
     setUpLoading(true)
@@ -57,10 +60,18 @@ const Create = () => {
         userId: user.$id
       })
 
-      Alert.alert('Success', 'Post uploaded successfully')
+      Toast.show({
+        type: 'success',
+        text1: 'Success',
+        text2: 'Post uploaded successfully'
+      })
       router.push('/home')
     } catch (error) {
-      Alert.alert('Error', error.message)
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: error.message
+      })
     } finally {
       setForm({
         title: '',
