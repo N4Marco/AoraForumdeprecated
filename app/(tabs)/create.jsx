@@ -1,54 +1,85 @@
-import {
-  Text,
-  TouchableOpacity,
-  View,
-  Image,
-  ScrollView
-} from 'react-native'
+import { Text, TouchableOpacity, View, Image, ScrollView } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
-import { useState } from 'react'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { useEffect, useRef, useState } from 'react'
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
 import Toast from 'react-native-toast-message'
+import * as VideoThumbnails from 'expo-video-thumbnails'
 
 import FormField from '../../components/FormField'
 import CustomButton from '../../components/CustomButton'
 import { icons } from '../../constants'
 import { createPost } from '../../lib/appwrite'
 import { useGlobalContext } from '../../context/GlobalProvider'
-import { VideoView } from 'expo-video'
+import { useVideoPlayer, VideoView } from 'expo-video'
 
 const Create = () => {
   const { user } = useGlobalContext()
   const [upLoading, setUpLoading] = useState(false)
   const [form, setForm] = useState({
     title: '',
+    prompt: '',
+    image: null,
     video: null,
-    thumbnail: null,
-    prompt: ''
+    thumbnail: null
   })
+  const [previewPlaying, setPreviewPlaying] = useState(false)
+  const [videoThumbnail, setVideoThumbnail] = useState(null)
+  const customThumbnailRef = useRef(false)
+  const videoSource = form.video?.uri ?? null
+  const player = useVideoPlayer(videoSource)
 
-  const openPicker = async (selectType) => {
+  const openPicker = async (selectType, target) => {
     let result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: [`${selectType}`],
       aspect: [4, 3],
       quality: 1
     })
     if (!result.canceled) {
-      if (selectType === 'image') {
-        setForm({ ...form, thumbnail: result.assets[0] })
+      const asset = result.assets[0]
+      if (target === 'postImage') {
+        setForm((current) => ({ ...current, image: asset }))
       }
-      if (selectType === 'video') {
-        setForm({ ...form, video: result.assets[0] })
+      if (target === 'video') {
+        setForm((current) => ({ ...current, video: asset }))
       }
+      if (target === 'videoThumbnail') {
+        setPreviewPlaying(false)
+        customThumbnailRef.current = true
+        setVideoThumbnail({ uri: asset.uri })
+        setForm((current) => ({ ...current, thumbnail: asset }))
+      }
+
+      const selectedLabel =
+        target === 'videoThumbnail'
+          ? 'thumbnail'
+          : target === 'postImage'
+            ? 'post image'
+            : selectType
+      Toast.show({
+        type: 'info',
+        text1: 'Info',
+        text2: 'Selected ' + selectedLabel
+      })
+    } else {
+      Toast.show({
+        type: 'info',
+        text1: 'Info',
+        text2: 'Aborted'
+      })
     }
   }
 
   const submit = async () => {
-    if (!form.prompt || !form.title || !form.thumbnail || !form.video) {
+    if (
+      !form.prompt ||
+      !form.title ||
+      form.prompt === '' ||
+      form.title === ''
+    ) {
       Toast.show({
         type: 'error',
-        text1: 'Please fill in all the fields'
+        text1: 'Please fill in all the fields required'
       })
     }
 
@@ -57,6 +88,7 @@ const Create = () => {
     try {
       await createPost({
         ...form,
+        status: 'PENDING',
         userId: user.$id
       })
 
@@ -66,6 +98,14 @@ const Create = () => {
         text2: 'Post uploaded successfully'
       })
       router.push('/home')
+
+      setForm({
+        title: '',
+        prompt: '',
+        image: null,
+        video: null,
+        thumbnail: null
+      })
     } catch (error) {
       Toast.show({
         type: 'error',
@@ -73,92 +113,187 @@ const Create = () => {
         text2: error.message
       })
     } finally {
-      setForm({
-        title: '',
-        video: null,
-        thumbnail: null,
-        prompt: ''
-      })
+      setUpLoading(false)
     }
   }
 
+  useEffect(() => {
+    if (!videoSource) {
+      setPreviewPlaying(false)
+      setVideoThumbnail(null)
+      customThumbnailRef.current = false
+      return
+    }
+
+    const subscription = player.addListener('playToEnd', () => {
+      setPreviewPlaying(false)
+    })
+
+    return () => subscription.remove()
+  }, [player, videoSource])
+
+  useEffect(() => {
+    setPreviewPlaying(false)
+    customThumbnailRef.current = false
+  }, [videoSource])
+
+  useEffect(() => {
+    let isCanceled = false
+
+    const generateThumbnail = async () => {
+      if (!videoSource) {
+        setVideoThumbnail(null)
+        return
+      }
+
+      try {
+        const { uri } = await VideoThumbnails.getThumbnailAsync(videoSource, {
+          time: 500
+        })
+        if (!isCanceled && !customThumbnailRef.current) {
+          setVideoThumbnail({ uri })
+        }
+      } catch {
+        if (!isCanceled) {
+          setVideoThumbnail(null)
+        }
+      }
+    }
+
+    generateThumbnail()
+
+    return () => {
+      isCanceled = true
+    }
+  }, [videoSource])
+
+  useEffect(() => {
+    if (!previewPlaying && videoSource) {
+      player.pause()
+      player.currentTime = 0
+    }
+  }, [previewPlaying, player, videoSource])
+
   return (
-    <SafeAreaView className='bg-primary h-full'>
-      <ScrollView className='px-4 my-6'>
-        <Text className='text-2xl text-white font-psemibold'>Upload Video</Text>
-
-        <FormField
-          title='Video title'
-          value={form.title}
-          placeholder='Give your video a catch title...'
-          handleChangeText={(e) => setForm({ ...form, title: e })}
-          otherStyles='mt-10'
-        />
-
-        <View className='mt-7 space-y-2'>
-          <Text className='text-base text-gray-100 font-pmedium'>
+    <SafeAreaProvider>
+      <SafeAreaView className='bg-primary h-full'>
+        <ScrollView className='px-4 my-6'>
+          <Text className='text-2xl text-white font-psemibold'>
             Upload Video
           </Text>
-          <TouchableOpacity onPress={() => openPicker('video')}>
+
+          <FormField
+            title='Video title'
+            value={form.title}
+            placeholder='Give your video a catch title...'
+            onChangeText={(e) => setForm({ ...form, title: e })}
+            otherStyles='mt-10'
+          />
+
+          <FormField
+            title='AI Prompt'
+            value={form.prompt}
+            placeholder='The prompt you used to create this video'
+            onChangeText={(e) => setForm({ ...form, prompt: e })}
+            otherStyles='mt-7'
+          />
+
+          <View className='mt-7 space-y-2'>
+            <Text className='text-base text-gray-100 font-pmedium mb-2'>
+              Upload Video
+            </Text>
             {form.video ? (
-              <VideoView
-                source={{ uri: form.video.uri }}
-                className='w-full h-64 rounded-2xl'
-                contentFit='cover'
-              />
-            ) : (
-              <View className='w-full h-40 px-4 bg-black-100 rounded-2xl justify-center items-center'>
-                <View className='w-14 h-14 border border-dashed border-secondary-100 justify-center items-center'>
+              previewPlaying ? (
+                <VideoView
+                  className='w-full h-64 rounded-2xl'
+                  contentFit='contain'
+                  nativeControls
+                  player={player}
+                />
+              ) : (
+                <TouchableOpacity
+                  className='w-full h-64 rounded-2xl relative justify-center items-center bg-black-100 overflow-hidden'
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    setPreviewPlaying(true)
+                    player.play()
+                  }}
+                >
                   <Image
-                    source={icons.upload}
-                    resizeMode='contain'
-                    className='w-1/2 h-1/2'
+                    source={videoThumbnail}
+                    resizeMode='cover'
+                    className='w-full h-64 rounded-2xl'
                   />
-                </View>
-              </View>
-            )}
-          </TouchableOpacity>
-        </View>
-        <View className='mt-7 space-y-2'>
-          <Text className='text-base text-gray-100 font-pmedium'>
-            Thumbnail Image
-          </Text>
-          <TouchableOpacity onPress={() => openPicker('image')}>
-            {form.thumbnail ? (
+                  <Image
+                    source={icons.play}
+                    className='w-12 h-12 absolute'
+                    resizeMode='contain'
+                  />
+                </TouchableOpacity>
+              )
+            ) : null}
+            <TouchableOpacity
+              onPress={() => openPicker('videos', 'video')}
+              className='w-full h-16 px-4 bg-black-100 rounded-2xl justify-center items-center border-2 border-black-200 flex-row space-x-2 mt-3'
+            >
               <Image
-                source={{ uri: form.thumbnail.uri }}
-                resizeMode='cover'
-                className='w-full h-64 rounded-2xl'
+                source={icons.upload}
+                resizeMode='contain'
+                className='w-5 h-5 mr-2'
               />
-            ) : (
-              <View className='w-full h-16 px-4 bg-black-100 rounded-2xl justify-center items-center border-2 border-black-200 flex-row space-x-2'>
+              <Text className='text-sm text-gray-100'>
+                {form.video ? 'Choose another video' : 'Choose a video'}
+              </Text>
+            </TouchableOpacity>
+            {form.video ? (
+              <TouchableOpacity
+                onPress={() => openPicker('images', 'videoThumbnail')}
+                className='w-full h-16 px-4 bg-black-100 rounded-2xl justify-center items-center border-2 border-black-200 flex-row space-x-2 mt-3'
+              >
                 <Image
                   source={icons.upload}
                   resizeMode='contain'
-                  className='w-5 h-5'
+                  className='w-5 h-5 mr-2'
                 />
-                <Text className='text-sm text-gray-100'>Chosse a file</Text>
-              </View>
-            )}
-          </TouchableOpacity>
-        </View>
+                <Text className='text-sm text-gray-100'>Change thumbnail</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          <View className='mt-7 space-y-2'>
+            <Text className='text-base text-gray-100 font-pmedium mb-2'>
+              Post Image
+            </Text>
+            <TouchableOpacity onPress={() => openPicker('images', 'postImage')}>
+              {form.image ? (
+                <Image
+                  source={{ uri: form.image.uri }}
+                  resizeMode='cover'
+                  className='w-full h-64 rounded-2xl'
+                />
+              ) : (
+                <View className='w-full h-16 px-4 bg-black-100 rounded-2xl justify-center items-center border-2 border-black-200 flex-row space-x-2'>
+                  <Image
+                    source={icons.upload}
+                    resizeMode='contain'
+                    className='w-5 h-5 mr-2'
+                  />
+                  <Text className='text-sm text-gray-100'>
+                    Choose a post image
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
 
-        <FormField
-          title='AI Prompt'
-          value={form.prompt}
-          placeholder='The prompt you used to create this video'
-          handleChangeText={(e) => setForm({ ...form, prompt: e })}
-          otherStyles='mt-7'
-        />
-
-        <CustomButton
-          title='Submit & Publish'
-          handlePress={submit}
-          containerStyles='mt-7'
-          isLoading={upLoading}
-        />
-      </ScrollView>
-    </SafeAreaView>
+          <CustomButton
+            title='Submit & Publish'
+            handlePress={submit}
+            containerStyles='mt-7'
+            isLoading={upLoading}
+          />
+        </ScrollView>
+      </SafeAreaView>
+    </SafeAreaProvider>
   )
 }
 

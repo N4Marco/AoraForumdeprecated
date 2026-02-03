@@ -1,7 +1,7 @@
 import { Text, View, Image, TouchableOpacity } from 'react-native'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { icons } from '../constants'
-import { VideoView } from 'expo-video'
+import { VideoView, useVideoPlayer } from 'expo-video'
 
 const VideoCard = ({
   video: {
@@ -12,6 +12,22 @@ const VideoCard = ({
   }
 }) => {
   const [play, setPlay] = useState(false)
+  const player = useVideoPlayer(video)
+
+  useEffect(() => {
+    const subscription = player.addListener('playToEnd', () => {
+      setPlay(false)
+    })
+
+    return () => subscription.remove()
+  }, [player])
+
+  useEffect(() => {
+    if (!play) {
+      player.pause()
+      player.currentTime = 0
+    }
+  }, [play, player])
   return (
     <View className='flex-col items-center px-4 mb-14'>
       <View className='flex-row gap-3 items-start'>
@@ -44,15 +60,10 @@ const VideoCard = ({
       </View>
       {play ? (
         <VideoView
-          source={{ uri: video }}
+          player={player}
           className='w-full h-60 rounded-xl mt-3'
           contentFit={'contain'}
-          useNativeControls
-          onPlaybackStatusUpdate={(status) => {
-            if (status.didJustFinish) {
-              setPlay(false)
-            }
-          }}
+          nativeControls
         />
       ) : (
         <TouchableOpacity

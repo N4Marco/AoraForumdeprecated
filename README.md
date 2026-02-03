@@ -3,8 +3,8 @@
 > Tổng hợp nhanh các dependencies chính trong dự án (theo phiên bản hiện tại trong `package.json`).
 
 ## 🚀 Expo ecosystem
-- **expo (54.0.32)**: Open source platform cho React Native, gồm Expo CLI, Expo GO, Expo EAS
-- **expo-router (6.0.22)**: File-based routing
+- **expo (54.0.33)**: Open source platform cho React Native, gồm Expo CLI, Expo GO, Expo EAS
+- **expo-router (6.0.23)**: File-based routing
 - **expo-updates (29.0.16)**: Sửa lỗi bug nhỏ và đẩy thẳng xuống máy người dùng mà không cần chờ Apple/Google duyệt lại app
 - **expo-constants (18.0.13)**: Dùng để lấy các biến được viết trong `app.json`
 - **expo-splash-screen (31.0.13)**: Để dùng Splash Screen component cho thao tác chờ load
@@ -13,6 +13,7 @@
 - **expo-linking (8.0.11)**: Để mở app khác như gọi điện, email,... hoặc khi sử dụng app khác link đến app expo này
 - **expo-web-browser (15.0.10)**: Web nhúng, để mở web trong app
 - **expo-video (3.0.15)**: Video component, xử lý video
+- **expo-video-thumbnails (10.0.8)**: Video thumbnail để làm tính năng sửa thumbnail cho video
 - **expo-audio (1.1.1)**: Audio component, xử lý audio
 - **expo-document-picker (14.0.8)**: Công cụ hỗ trợ xử lý input cho document và mở giao diện chọn file của System UI
 - **expo-font (14.0.11)**: Xử lý font chữ thông qua hook
@@ -30,14 +31,14 @@
 - **react-native-gesture-handler (2.28.0)**: Component dùng để tránh header camera của mobile, như là tai thỏ hoặc là tránh footer điều hướng
 - **react-native-screens (4.16.0)**: Để React Native sử dụng các thành phần quản lý màn hình gốc của hệ điều hành, giúp đỡ lag
 - **react-native-url-polyfill (2.0.0)**: Môi trường JS của React Native - Hermes engine không xử lý chuẩn url và urlparam, thư viện này giúp xử lý chuẩn
-- **react-native-worklets (0.5.1)**: Code JS nhỏ chạy trực tiếp trên UI Thread không qua bridge
+- **react-native-worklets (0.5.2)**: Code JS nhỏ chạy trực tiếp trên UI Thread không qua bridge
 - **react-native-css-interop (0.2.1)**: Tiêm thuộc tính className vào các component của Native Wind và các component bên thứ 3 viết cho Native Wind
 - **@react-navigation/native (7.1.28)**: Quản lý chuyển cảnh, lưu lịch sử navigate, truyền dữ liệu qua nhiều màn, hoặc là stack các màn, side nav,...
 - **react-native-keyboard-aware-scroll-view (0.9.5)**: Component cho việc kết hợp giữa ScrollView và KeyboardAvoidingView, vì dùng 2 cái component của React Native thì còn lâu bạn mới chỉnh đúng ý
 -- **react-native-toast-message (2.3.3)**: Thay thế cho Alert xấu v l của hệ thống
 
 ## 🧱 Backend
-- **appwrite (13.0.2)**: backend framework đi thuê
+- **react-native-appwrite (0.19.0)**: backend framework đi thuê, lưu ý là cài bản react-native-appwrite, bản appwrite là dành cho web
 
 ## 🧠 TypeScript
 - **typescript (5.9.3)**: Định kiểu dữ liệu, vừa dùng chung với Constant vừa check lỗi runtime khi muốn tạo hook
@@ -48,7 +49,7 @@
 
 ## 🧪 Testing
 - **jest (29.7.0)**: Để viết unit test và integration test, các chức năng như là snapshot testing và mocking
-- **jest-expo (54.0.16)**: Giúp jest hiểu được môi trường của Expo
+- **jest-expo (54.0.17)**: Giúp jest hiểu được môi trường của Expo
 
 ## 🧾 Types
 - **@types/jest (29.5.14)**: Hỗ trợ type cho jest để viết ts
@@ -56,8 +57,8 @@
 - **@types/react (19.1.17)**: Hỗ trợ type cho react để viết ts
 
 ## 🔧 Tooling
-- **@babel/core (7.28.6)**: Hermes engine và native không hiểu được jsx và tsx, esnext,... nên cần chuyển về dạng js thiết bị hiểu được, ngoài ra còn xử lý plugin như react-native-reanimated biến các lệnh thành worklets chạy trên UI Thread
-- **eslint (9.0.0)**: Bắt lỗi runtime, format code, nhắc xóa code thừa, import thừa,...
+- **@babel/core (7.29.0)**: Hermes engine và native không hiểu được jsx và tsx, esnext,... nên cần chuyển về dạng js thiết bị hiểu được, ngoài ra còn xử lý plugin như react-native-reanimated biến các lệnh thành worklets chạy trên UI Thread
+- **eslint (9.39.2)**: Bắt lỗi runtime, format code, nhắc xóa code thừa, import thừa,...
 - **eslint-config-expo (10.0.0)**: Để chạy file config trong expo
 - **eslint-plugin-prettier (5.5.5)**: Cho eslint chạy các quy tắc của prettier
 - **eslint-config-prettier (10.1.8)**: Tắt các quy tắc eslint mà có khả năng xung đột với prettier

@@ -1,6 +1,6 @@
 import { FlatList, Image, RefreshControl, Text, View } from 'react-native'
 import { useState } from 'react'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import Toast from 'react-native-toast-message'
 
 import CustomButton from '../../components/CustomButton'
@@ -109,59 +109,61 @@ const Bookmark = () => {
   }
 
   return (
-    <SafeAreaView className='bg-primary h-full'>
-      <FlatList
-        data={isAdmin ? pendingPosts : []}
-        keyExtractor={(item) => item.$id}
-        renderItem={({ item }) => (
-          <ModerationCard
-            item={item}
-            onApprove={handleApprove}
-            isApproving={approvingId === item.$id}
-          />
-        )}
-        ListHeaderComponent={() => (
-          <View className='px-4 pt-6 pb-4'>
-            <Text className='text-2xl text-white font-psemibold'>
-              Moderation
-            </Text>
-            <Text className='text-sm text-gray-100 mt-1'>
-              Role: {user?.role || 'member'}
-            </Text>
-            <View className='mt-4 p-4 bg-black-100 border border-black-200 rounded-xl'>
-              <Text className='text-sm text-gray-100'>
-                {isAdmin
-                  ? 'RBAC: Admins receive moderator permissions to approve posts.'
-                  : 'Access denied. Only admin accounts can moderate posts.'}
+    <SafeAreaProvider>
+      <SafeAreaView className='bg-primary h-full'>
+        <FlatList
+          data={isAdmin ? pendingPosts : []}
+          keyExtractor={(item) => item.$id}
+          renderItem={({ item }) => (
+            <ModerationCard
+              item={item}
+              onApprove={handleApprove}
+              isApproving={approvingId === item.$id}
+            />
+          )}
+          ListHeaderComponent={() => (
+            <View className='px-4 pt-6 pb-4'>
+              <Text className='text-2xl text-white font-psemibold'>
+                Moderation
               </Text>
+              <Text className='text-sm text-gray-100 mt-1'>
+                Role: {user?.role || 'member'}
+              </Text>
+              <View className='mt-4 p-4 bg-black-100 border border-black-200 rounded-xl'>
+                <Text className='text-sm text-gray-100'>
+                  {isAdmin
+                    ? 'RBAC: Admins receive moderator permissions to approve posts.'
+                    : 'Access denied. Only admin accounts can moderate posts.'}
+                </Text>
+              </View>
+              {isAdmin && isLoading && (
+                <Text className='text-xs text-gray-200 mt-3'>
+                  Loading pending posts...
+                </Text>
+              )}
             </View>
-            {isAdmin && isLoading && (
-              <Text className='text-xs text-gray-200 mt-3'>
-                Loading pending posts...
-              </Text>
-            )}
-          </View>
-        )}
-        ListEmptyComponent={() => (
-          <View className='px-4 pb-12'>
-            <View className='bg-black-100 border border-black-200 rounded-2xl p-6 items-center'>
-              <Text className='text-white font-psemibold text-base'>
-                {isAdmin ? 'No pending posts' : 'Restricted area'}
-              </Text>
-              <Text className='text-gray-100 text-sm mt-2 text-center'>
-                {isAdmin
-                  ? 'All posts have been approved.'
-                  : 'Log in with an admin role to approve posts.'}
-              </Text>
+          )}
+          ListEmptyComponent={() => (
+            <View className='px-4 pb-12'>
+              <View className='bg-black-100 border border-black-200 rounded-2xl p-6 items-center'>
+                <Text className='text-white font-psemibold text-base'>
+                  {isAdmin ? 'No pending posts' : 'Restricted area'}
+                </Text>
+                <Text className='text-gray-100 text-sm mt-2 text-center'>
+                  {isAdmin
+                    ? 'All posts have been approved.'
+                    : 'Log in with an admin role to approve posts.'}
+                </Text>
+              </View>
             </View>
-          </View>
-        )}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-        contentContainerStyle={{ paddingBottom: 40 }}
-      />
-    </SafeAreaView>
+          )}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
+          contentContainerStyle={{ paddingBottom: 40 }}
+        />
+      </SafeAreaView>
+    </SafeAreaProvider>
   )
 }
 

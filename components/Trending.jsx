@@ -4,11 +4,11 @@ import {
   TouchableOpacity,
   Image
 } from 'react-native'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import * as Animatable from 'react-native-animatable'
 
 import { icons } from '../constants'
-import { VideoView } from 'expo-video'
+import { VideoView, useVideoPlayer } from 'expo-video'
 
 const zoomIn = {
   0: {
@@ -30,6 +30,22 @@ const zoomOut = {
 
 const TrendingItem = ({ activeItem, item }) => {
   const [trendingPlay, setTrendingPlay] = useState(false)
+  const player = useVideoPlayer(item.video)
+
+  useEffect(() => {
+    const subscription = player.addListener('playToEnd', () => {
+      setTrendingPlay(false)
+    })
+
+    return () => subscription.remove()
+  }, [player])
+
+  useEffect(() => {
+    if (!trendingPlay) {
+      player.pause()
+      player.currentTime = 0
+    }
+  }, [trendingPlay, player])
 
   return (
     <Animatable.View
@@ -39,15 +55,10 @@ const TrendingItem = ({ activeItem, item }) => {
     >
       {trendingPlay ? (
         <VideoView
-          source={{ uri: item.video }}
+          player={player}
           className='w-52 h-80 rounded-[35px] my-6 mx-2 bg-white/10'
           contentFit='contain'
-          useNativeControls
-          onPlaybackStatusUpdate={(status) => {
-            if (status.didJustFinish) {
-              setTrendingPlay(false)
-            }
-          }}
+          nativeControls
         />
       ) : (
         <TouchableOpacity

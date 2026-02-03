@@ -89,6 +89,7 @@ const SignIn = () => {
               autoComplete='email'
               returnKeyType='next'
               blurOnSubmit={false}
+              onSubmitEditing={() => passwordRef.current?.focus()}
             />
             <FormField
               ref={passwordRef}

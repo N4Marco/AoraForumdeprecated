@@ -32,8 +32,14 @@
     "plugins": [
       "expo-router",
       "expo-updates",
-      "expo-video",
-      "expo-audio"
+      "expo-audio",
+      [
+        "expo-video",
+        {
+          "supportsBackgroundPlayback": true,
+          "supportsPictureInPicture": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
