@@ -11,7 +11,7 @@ import { useRouter } from 'expo-router'
 import { icons } from '../../constants'
 
 import EmptyState from '../../components/EmptyState'
-import VideoCard from '../../components/VideoCard'
+import PostCard from '../../components/PostCard'
 import InforBox from '../../components/InforBox'
 
 import { getUserPosts, signOut } from '../../lib/appwrite'
@@ -53,7 +53,7 @@ const Profile = () => {
         <FlatList
           data={posts}
           keyExtractor={(item) => item.$id}
-          renderItem={({ item }) => <VideoCard video={item} />}
+          renderItem={({ item }) => <PostCard video={item} />}
           ListHeaderComponent={() => (
             <View className='w-full justify-end items-center mt-6 mb-2 px-4'>
               <TouchableOpacity
