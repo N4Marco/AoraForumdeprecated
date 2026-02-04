@@ -7,16 +7,18 @@ import { images } from '../../constants'
 import SearchInput from '../../components/SearchInput'
 import Trending from '../../components/Trending'
 import EmptyState from '../../components/EmptyState'
-import VideoCard from '../../components/VideoCard'
+import PostCard from '../../components/PostCard'
+import CustomButton from '../../components/CustomButton'
 
-import { getAllPosts, getNewestPosts } from '../../lib/appwrite'
+import { getNewestPosts, getPostsInHome } from '../../lib/appwrite'
 import useAppwrite from '../../lib/useAppwrite'
 import { useGlobalContext } from '../../context/GlobalProvider'
+import { router } from 'expo-router'
 
 const Home = () => {
   const { user } = useGlobalContext()
 
-  const { data: posts, refetch } = useAppwrite(getAllPosts)
+  const { data: posts, refetch } = useAppwrite(getPostsInHome)
   const { data: newestPosts } = useAppwrite(getNewestPosts)
 
   const [refreshing, setRefreshing] = useState(false)
@@ -32,7 +34,7 @@ const Home = () => {
         <FlatList
           data={posts}
           keyExtractor={(item) => item.$id}
-          renderItem={({ item }) => <VideoCard video={item} />}
+          renderItem={({ item }) => <PostCard post={item} />}
           ListHeaderComponent={() => (
             <View className='flex my-6 px-4 space-y-6'>
               <View className='flex justify-between items-start flex-row mb-6'>
@@ -57,18 +59,28 @@ const Home = () => {
               <SearchInput />
 
               <View className='w-full flex-1'>
-                <Text className='text-lg font-pregular text-gray-100 my-5'>
-                  Just Uploading
-                </Text>
-                <Trending posts={newestPosts ?? []} />
+                {newestPosts ? (
+                  <Trending posts={newestPosts} />
+                ) : (
+                  <Text className='text-lg font-pregular text-gray-100 my-5'>
+                    Just Uploading
+                  </Text>
+                )}
               </View>
             </View>
           )}
           ListEmptyComponent={() => (
-            <EmptyState
-              title='No Videos Found'
-              subtitle='Be the first one to upload a video'
-            />
+            <View className='px-4'>
+              <EmptyState
+                title='No Posts Found'
+                subtitle='Be the first one to upload a post'
+              />
+              <CustomButton
+                title='Create video'
+                handlePress={() => router.push('/create')}
+                containerStyles='w-full my-5'
+              />
+            </View>
           )}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />

@@ -1,15 +1,15 @@
 import { FlatList, Text, View } from 'react-native'
-import React, { useEffect } from 'react'
+import { useEffect } from 'react'
 
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import SearchInput from '../../components/SearchInput'
 import EmptyState from '../../components/EmptyState'
-import VideoCard from '../../components/VideoCard'
 
 import { searchPosts } from '../../lib/appwrite'
 import useAppwrite from '../../lib/useAppwrite'
 import { useLocalSearchParams } from 'expo-router'
+import PostCard from '../../components/PostCard'
 
 const Search = () => {
   const { query } = useLocalSearchParams()
@@ -24,7 +24,7 @@ const Search = () => {
       <FlatList
         data={posts}
         keyExtractor={(item) => item.$id}
-        renderItem={({ item }) => <VideoCard video={item} />}
+        renderItem={({ item }) => <PostCard video={item} />}
         ListHeaderComponent={() => (
           <View className='flex my-6 px-4 space-y-6'>
             <Text className='font-pmedium text-sm text-gray-100'>
