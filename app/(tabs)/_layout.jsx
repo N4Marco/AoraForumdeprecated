@@ -2,6 +2,7 @@ import { Text, View } from 'react-native'
 import { Tabs } from 'expo-router'
 
 import { Ionicons } from '@expo/vector-icons'
+import { useGlobalContext } from '../../context/GlobalProvider'
 
 const TabIcon = ({ icon, color, name, focused, size }) => {
   return (
@@ -19,6 +20,8 @@ const TabIcon = ({ icon, color, name, focused, size }) => {
 }
 
 const TabsLayout = () => {
+  const { user } = useGlobalContext()
+
   return (
     <Tabs
       screenOptions={{
@@ -51,22 +54,25 @@ const TabsLayout = () => {
         }}
       />
 
-      <Tabs.Screen
-        name='bookmark'
-        options={{
-          title: 'Bookmark',
-          headerShown: false,
-          tabBarIcon: ({ color, focused, size }) => (
-            <TabIcon
-              icon={'bookmark'}
-              color={color}
-              name='Bookmark'
-              focused={focused}
-              size={size}
-            />
-          )
-        }}
-      />
+      {(user.role.roleName === 'MOD' ||
+        user.role.roleName === 'SUPERADMIN') && (
+        <Tabs.Screen
+          name='moderate'
+          options={{
+            title: 'Moderate',
+            headerShown: false,
+            tabBarIcon: ({ color, focused, size }) => (
+              <TabIcon
+                icon={'shield-checkmark'}
+                color={color}
+                name='Moderate'
+                focused={focused}
+                size={size}
+              />
+            )
+          }}
+        />
+      )}
 
       <Tabs.Screen
         name='create'

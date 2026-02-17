@@ -10,11 +10,9 @@ import FormField from '../../components/FormField'
 import CustomButton from '../../components/CustomButton'
 import { icons } from '../../constants'
 import { createPost } from '../../lib/appwrite'
-import { useGlobalContext } from '../../context/GlobalProvider'
 import { useVideoPlayer, VideoView } from 'expo-video'
 
 const Create = () => {
-  const { user } = useGlobalContext()
   const [upLoading, setUpLoading] = useState(false)
   const [form, setForm] = useState({
     title: '',
@@ -88,8 +86,7 @@ const Create = () => {
     try {
       await createPost({
         ...form,
-        status: 'PENDING',
-        userId: user.$id
+        status: 'PENDING'
       })
 
       Toast.show({

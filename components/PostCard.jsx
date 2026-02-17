@@ -41,6 +41,7 @@ const PostCard = ({ post }) => {
     player.pause()
     player.currentTime = 0
   }, [play, player, video])
+
   return (
     <View className='px-4 mb-6'>
       <View className='bg-black-100 rounded-2xl p-4 border border-black-200'>
