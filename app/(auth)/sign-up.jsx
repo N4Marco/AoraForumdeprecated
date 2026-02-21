@@ -7,7 +7,7 @@ import Toast from 'react-native-toast-message'
 import { images } from '../../constants'
 import FormField from '../../components/FormField'
 import CustomButton from '../../components/CustomButton'
-import { createUser } from '../../lib/appwrite'
+import { signUp } from '../../lib/appwrite'
 import { useGlobalContext } from '../../context/GlobalProvider'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view'
 
@@ -45,7 +45,7 @@ const SignUp = () => {
     }
     setIsSubmitting(true)
     try {
-      const result = await createUser(form.email, form.password, form.username)
+      const result = await signUp(form.email, form.password, form.username)
       setUser(result)
       setIsLoggedIn(true)
       router.replace('/home')
