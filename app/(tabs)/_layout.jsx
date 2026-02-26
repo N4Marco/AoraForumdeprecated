@@ -21,6 +21,12 @@ const TabIcon = ({ icon, color, name, focused, size }) => {
 
 const TabsLayout = () => {
   const { user } = useGlobalContext()
+  const roles = user && Array.isArray(user.roles) ? user.roles : []
+
+  const canModerate = roles.some((role) => {
+    const roleName = String(role.name).toUpperCase()
+    return roleName === 'MOD' || roleName === 'SUPERADMIN'
+  })
 
   return (
     <Tabs
@@ -54,8 +60,7 @@ const TabsLayout = () => {
         }}
       />
 
-      {(user.role.roleName === 'MOD' ||
-        user.role.roleName === 'SUPERADMIN') && (
+      {canModerate && (
         <Tabs.Screen
           name='moderate'
           options={{

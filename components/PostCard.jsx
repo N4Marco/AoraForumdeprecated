@@ -4,24 +4,70 @@ import { icons, images } from '../constants'
 import { VideoView, useVideoPlayer } from 'expo-video'
 import { formatDate } from '../utils/datetime'
 
+const getMediaExtension = (url = '') => {
+  if (typeof url !== 'string') return ''
+  const sanitized = url.split('?')[0]
+  const dotIndex = sanitized.lastIndexOf('.')
+  if (dotIndex < 0) return ''
+  return sanitized.slice(dotIndex + 1).toLowerCase()
+}
+
+const isVideoMediaUrl = (url = '') => getMediaExtension(url) === 'mp4'
+
+const getContentPreview = (contentRaw = '') => {
+  if (
+    contentRaw &&
+    typeof contentRaw === 'object' &&
+    !Array.isArray(contentRaw) &&
+    Array.isArray(contentRaw.blocks)
+  ) {
+    return contentRaw.blocks
+      .map((block) => {
+        if (block?.type !== 'paragraph' || !Array.isArray(block.content)) {
+          return ''
+        }
+        return block.content
+          .map((segment) =>
+            typeof segment?.text === 'string' ? segment.text : ''
+          )
+          .join('')
+      })
+      .filter(Boolean)
+      .join('\n')
+  }
+
+  return typeof contentRaw === 'string' ? contentRaw : ''
+}
+
 const PostCard = ({ post }) => {
   const {
     title,
-    prompt,
-    image,
-    video,
-    thumbnail,
-    voteQty,
+    contentRaw,
+    medias,
+    upVoteQty,
+    downVoteQty,
     $createdAt,
     creator
   } = post ?? {}
-  const username = creator?.username ?? 'Unknown'
+  const mediaList = Array.isArray(medias) && medias.length > 0 ? medias : []
+  const primaryMediaUrl = mediaList[0] ?? post?.video ?? post?.image ?? null
+  const video = isVideoMediaUrl(primaryMediaUrl ?? '') ? primaryMediaUrl : null
+  const image = video ? null : primaryMediaUrl
+  const thumbnail =
+    post?.thumbnail ??
+    mediaList.find((media) => !isVideoMediaUrl(media)) ??
+    post?.image ??
+    null
+  const username = creator?.username ?? creator?.name ?? 'Unknown'
   const avatar = creator?.avatar
   const [play, setPlay] = useState(false)
   const player = useVideoPlayer(video ?? null)
   const createdLabel = formatDate($createdAt)
   const avatarSource = avatar ? { uri: avatar } : images.profile
   const videoPreview = thumbnail ?? image
+  const contentPreview = getContentPreview(contentRaw)
+  const voteScore =
+    Number(upVoteQty ?? post?.voteQty ?? 0) - Number(downVoteQty ?? 0)
 
   useEffect(() => {
     if (!video) return undefined
@@ -79,12 +125,12 @@ const PostCard = ({ post }) => {
           >
             {title}
           </Text>
-          {prompt ? (
+          {contentPreview ? (
             <Text
               className='text-xs text-gray-100 font-pregular mt-1'
               numberOfLines={3}
             >
-              {prompt}
+              {contentPreview}
             </Text>
           ) : null}
         </View>
@@ -129,9 +175,7 @@ const PostCard = ({ post }) => {
 
         <View className='flex-row items-center justify-between mt-4'>
           <Text className='text-xs text-gray-100 font-pregular'>Votes</Text>
-          <Text className='text-sm text-white font-psemibold'>
-            {voteQty ?? 0}
-          </Text>
+          <Text className='text-sm text-white font-psemibold'>{voteScore}</Text>
         </View>
       </View>
     </View>

@@ -18,7 +18,7 @@ import { router } from 'expo-router'
 const Home = () => {
   const { user } = useGlobalContext()
 
-  const { data: posts, refetch } = useAppwrite(getPostsInHome)
+  const { data: posts, refetch } = useAppwrite(getPostsInHome(3, 0))
   const { data: newestPosts } = useAppwrite(getNewestPosts)
 
   const [refreshing, setRefreshing] = useState(false)

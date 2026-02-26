@@ -22,6 +22,7 @@ import CustomButton from '../../components/CustomButton'
 
 import {
   getCurrentUser,
+  getProfileStats,
   getPostsForUserInProfile,
   signOut,
   updateProfile
@@ -43,13 +44,33 @@ const Profile = () => {
   const router = useRouter()
   const { user, setUser, setIsLoggedIn } = useGlobalContext()
   const { data: posts, refetch } = useAppwrite(getPostsForUserInProfile)
+  const { data: profileStats, refetch: refetchProfileStats } =
+    useAppwrite(getProfileStats)
 
   const [refreshing, setRefreshing] = useState(false)
   const [avatarModalVisible, setAvatarModalVisible] = useState(false)
   const [avatarCacheKey, setAvatarCacheKey] = useState(Date.now())
   const [isAvatarUpdating, setIsAvatarUpdating] = useState(false)
+  const [activeRoleKey, setActiveRoleKey] = useState(null)
   const avatarUri = withAvatarCacheBuster(user?.avatar, avatarCacheKey)
   const avatarSource = avatarUri ? { uri: avatarUri } : images.profile
+  const roles = user && Array.isArray(user.roles) ? user.roles : []
+  const safeNumber = (value) => {
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : 0
+  }
+  const postsQty =
+    typeof profileStats === 'object' && profileStats
+      ? safeNumber(profileStats.postsQty)
+      : posts.length || 0
+  const upVoteQty =
+    typeof profileStats === 'object' && profileStats
+      ? safeNumber(profileStats.upVoteQty)
+      : 0
+  const downVoteQty =
+    typeof profileStats === 'object' && profileStats
+      ? safeNumber(profileStats.downVoteQty)
+      : 0
 
   const reloadCurrentUser = async () => {
     try {
@@ -115,6 +136,7 @@ const Profile = () => {
   const onRefresh = async () => {
     setRefreshing(true)
     await refetch()
+    await refetchProfileStats()
     await reloadCurrentUser()
     setRefreshing(false)
   }
@@ -140,7 +162,7 @@ const Profile = () => {
         <FlatList
           data={posts}
           keyExtractor={(item) => item.$id}
-          renderItem={({ item }) => <PostCard video={item} />}
+          renderItem={({ item }) => <PostCard post={item} />}
           ListHeaderComponent={() => (
             <View className='w-full justify-end items-center mt-6 mb-2 px-4'>
               <TouchableOpacity
@@ -179,17 +201,67 @@ const Profile = () => {
                 containerStyles='mt-5'
                 titleStyles='text-lg'
               />
+
+              {roles.length > 0 ? (
+                <View className='mt-3 items-center'>
+                  <Text className='text-xs text-gray-100 mb-2'>Role</Text>
+                  <View className='flex-row flex-wrap justify-center'>
+                    {roles.map((role, index) => {
+                      const roleName = String(role.name)
+                      const roleDescription = String(
+                        role.description || 'No description'
+                      )
+                      const roleKey = `${roleName}-${index}`
+                      const isActive = activeRoleKey === roleKey
+
+                      return (
+                        <View key={roleKey} className='relative mr-2 mb-2'>
+                          {isActive ? (
+                            <View
+                              className='absolute bg-black-100 border border-secondary rounded-lg px-3 py-2 z-20'
+                              style={{
+                                bottom: '100%',
+                                left: 0,
+                                marginBottom: 6,
+                                minWidth: 170
+                              }}
+                            >
+                              <Text className='text-xs text-gray-100 font-pregular'>
+                                {roleDescription}
+                              </Text>
+                            </View>
+                          ) : null}
+                          <TouchableOpacity
+                            activeOpacity={0.8}
+                            className='bg-black-100 border border-secondary rounded-full px-3 py-1'
+                            onPress={() =>
+                              setActiveRoleKey((current) =>
+                                current === roleKey ? null : roleKey
+                              )
+                            }
+                          >
+                            <Text className='text-xs text-secondary font-psemibold'>
+                              {roleName}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      )
+                    })}
+                  </View>
+                </View>
+              ) : null}
+
               <View className='mt-5 flex-row'>
                 <InforBox
-                  title={posts.length || 0}
+                  title={postsQty}
                   subTitle='Posts'
                   containerStyles='mr-10'
-                  titleStyle='text-xl'
+                  titleStyles='text-xl'
                 />
                 <InforBox
-                  title='1.2k'
-                  subTitle='Followers'
-                  titleStyle='text-xl'
+                  title={`${upVoteQty}/${downVoteQty}`}
+                  subTitle='Upvote/Downvote'
+                  titleStyles='text-xl'
                 />
               </View>
             </View>

@@ -1,13 +1,13 @@
 import {
   FlatList,
+  Image,
   ImageBackground,
-  TouchableOpacity,
-  Image
+  TouchableOpacity
 } from 'react-native'
 import { useEffect, useState } from 'react'
 import * as Animatable from 'react-native-animatable'
 
-import { icons } from '../constants'
+import { icons, images } from '../constants'
 import { VideoView, useVideoPlayer } from 'expo-video'
 
 const zoomIn = {
@@ -28,24 +28,44 @@ const zoomOut = {
   }
 }
 
+const getMediaExtension = (url = '') => {
+  if (typeof url !== 'string') return ''
+  const sanitized = url.split('?')[0]
+  const dotIndex = sanitized.lastIndexOf('.')
+  if (dotIndex < 0) return ''
+  return sanitized.slice(dotIndex + 1).toLowerCase()
+}
+
+const isVideoMediaUrl = (url = '') => getMediaExtension(url) === 'mp4'
+
 const TrendingItem = ({ activeItem, item }) => {
+  const medias = Array.isArray(item?.medias) ? item.medias : []
+  const primaryMedia = medias[0] ?? item?.video ?? item?.thumbnail ?? null
+  const videoUrl = isVideoMediaUrl(primaryMedia) ? primaryMedia : null
+  const thumbnailUrl =
+    item?.thumbnail ??
+    medias.find((media) => !isVideoMediaUrl(media)) ??
+    (videoUrl ? null : primaryMedia)
+
   const [trendingPlay, setTrendingPlay] = useState(false)
-  const player = useVideoPlayer(item.video)
+  const player = useVideoPlayer(videoUrl)
 
   useEffect(() => {
+    if (!videoUrl) return undefined
     const subscription = player.addListener('playToEnd', () => {
       setTrendingPlay(false)
     })
 
     return () => subscription.remove()
-  }, [player])
+  }, [player, videoUrl])
 
   useEffect(() => {
+    if (!videoUrl) return
     if (!trendingPlay) {
       player.pause()
       player.currentTime = 0
     }
-  }, [trendingPlay, player])
+  }, [trendingPlay, player, videoUrl])
 
   return (
     <Animatable.View
@@ -53,7 +73,7 @@ const TrendingItem = ({ activeItem, item }) => {
       animation={activeItem === item.$id ? zoomIn : zoomOut}
       duration={500}
     >
-      {trendingPlay ? (
+      {trendingPlay && videoUrl ? (
         <VideoView
           player={player}
           className='w-52 h-80 rounded-[35px] my-6 mx-2 bg-white/10'
@@ -64,19 +84,23 @@ const TrendingItem = ({ activeItem, item }) => {
         <TouchableOpacity
           className='relative justify-center items-center'
           activeOpacity={0.7}
-          onPress={() => setTrendingPlay(true)}
+          onPress={() => {
+            if (videoUrl) setTrendingPlay(true)
+          }}
         >
           <ImageBackground
-            source={{ uri: item.thumbnail }}
+            source={thumbnailUrl ? { uri: thumbnailUrl } : images.thumbnail}
             className='w-52 h-80 rounded-[35px] my-6 mx-2 overflow-hidden shadow-lg shadow-black/40'
             resizeMode='cover'
           />
 
-          <Image
-            source={icons.play}
-            className='w-12 h-12 absolute'
-            resizeMode='contain'
-          />
+          {videoUrl ? (
+            <Image
+              source={icons.play}
+              className='w-12 h-12 absolute'
+              resizeMode='contain'
+            />
+          ) : null}
         </TouchableOpacity>
       )}
     </Animatable.View>
@@ -84,7 +108,7 @@ const TrendingItem = ({ activeItem, item }) => {
 }
 
 const Trending = ({ posts }) => {
-  const [activeItem, setActiveItem] = useState(posts[1])
+  const [activeItem, setActiveItem] = useState(posts?.[0]?.$id)
 
   const viewableItemsChanged = ({ viewableItems }) => {
     if (viewableItems.length > 0) {

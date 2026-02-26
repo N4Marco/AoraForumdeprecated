@@ -5,7 +5,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import Toast from 'react-native-toast-message'
 
 import { images } from '../../constants'
-import { getCurrentUser, signIn } from '../../lib/appwrite'
+import { signIn } from '../../lib/appwrite'
 import { useGlobalContext } from '../../context/GlobalProvider'
 import FormField from '../../components/FormField'
 import CustomButton from '../../components/CustomButton'
@@ -41,8 +41,7 @@ const SignIn = () => {
     }
     setIsSubmitting(true)
     try {
-      await signIn(form.email, form.password)
-      const result = await getCurrentUser()
+      const result = await signIn(form.email, form.password)
       setUser(result)
       setIsLoggedIn(true)
       router.replace('/home')
