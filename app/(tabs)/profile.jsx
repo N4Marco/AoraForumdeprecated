@@ -22,15 +22,14 @@ import CustomButton from '../../components/CustomButton'
 
 import {
   getCurrentUser,
-  getProfileStats,
-  getPostsForUserInProfile,
+  getPostsInProfile,
   signOut,
   updateProfile
 } from '../../lib/appwrite'
 import useAppwrite from '../../lib/useAppwrite'
 import { useGlobalContext } from '../../context/GlobalProvider'
 import Toast from 'react-native-toast-message'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 const withAvatarCacheBuster = (avatar, cacheKey) => {
   if (!avatar) return null
@@ -43,34 +42,50 @@ const withAvatarCacheBuster = (avatar, cacheKey) => {
 const Profile = () => {
   const router = useRouter()
   const { user, setUser, setIsLoggedIn } = useGlobalContext()
-  const { data: posts, refetch } = useAppwrite(getPostsForUserInProfile)
-  const { data: profileStats, refetch: refetchProfileStats } =
-    useAppwrite(getProfileStats)
+  const { data: posts, refetch } = useAppwrite(() =>
+    user?.$id ? getPostsInProfile(user.$id) : []
+  )
 
   const [refreshing, setRefreshing] = useState(false)
   const [avatarModalVisible, setAvatarModalVisible] = useState(false)
   const [avatarCacheKey, setAvatarCacheKey] = useState(Date.now())
   const [isAvatarUpdating, setIsAvatarUpdating] = useState(false)
-  const [activeRoleKey, setActiveRoleKey] = useState(null)
   const avatarUri = withAvatarCacheBuster(user?.avatar, avatarCacheKey)
   const avatarSource = avatarUri ? { uri: avatarUri } : images.profile
-  const roles = user && Array.isArray(user.roles) ? user.roles : []
+  const roleName = String(user?.role ?? '').trim()
+  const roleDescription = String(user?.description ?? '').trim()
   const safeNumber = (value) => {
     const parsed = Number(value)
     return Number.isFinite(parsed) ? parsed : 0
   }
-  const postsQty =
-    typeof profileStats === 'object' && profileStats
-      ? safeNumber(profileStats.postsQty)
-      : posts.length || 0
-  const upVoteQty =
-    typeof profileStats === 'object' && profileStats
-      ? safeNumber(profileStats.upVoteQty)
-      : 0
-  const downVoteQty =
-    typeof profileStats === 'object' && profileStats
-      ? safeNumber(profileStats.downVoteQty)
-      : 0
+  const totalPosts = safeNumber(user?.totalPosts)
+  const publishedPostsQty = safeNumber(user?.publishedPostsQty)
+  const publishedUpVoteQty = safeNumber(user?.publishedUpVoteQty)
+  const publishedDownVoteQty = safeNumber(
+    user?.publishedDownVoteQty ?? user?.publishedDownvoteQty
+  )
+  const userStats = [
+    {
+      key: 'total-posts',
+      value: totalPosts,
+      label: 'Total'
+    },
+    {
+      key: 'published-posts',
+      value: publishedPostsQty,
+      label: 'Published'
+    },
+    {
+      key: 'published-upvotes',
+      value: publishedUpVoteQty,
+      label: 'Upvotes'
+    },
+    {
+      key: 'published-downvotes',
+      value: publishedDownVoteQty,
+      label: 'Downvotes'
+    }
+  ]
 
   const reloadCurrentUser = async () => {
     try {
@@ -83,6 +98,12 @@ const Profile = () => {
       // no-op: avatar refresh can fail silently and recover on next screen refresh
     }
   }
+
+  useEffect(() => {
+    if (!user?.$id) return
+    void refetch()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.$id])
 
   const handlePickAvatar = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -136,7 +157,6 @@ const Profile = () => {
   const onRefresh = async () => {
     setRefreshing(true)
     await refetch()
-    await refetchProfileStats()
     await reloadCurrentUser()
     setRefreshing(false)
   }
@@ -202,67 +222,38 @@ const Profile = () => {
                 titleStyles='text-lg'
               />
 
-              {roles.length > 0 ? (
+              {roleName ? (
                 <View className='mt-3 items-center'>
                   <Text className='text-xs text-gray-100 mb-2'>Role</Text>
-                  <View className='flex-row flex-wrap justify-center'>
-                    {roles.map((role, index) => {
-                      const roleName = String(role.name)
-                      const roleDescription = String(
-                        role.description || 'No description'
-                      )
-                      const roleKey = `${roleName}-${index}`
-                      const isActive = activeRoleKey === roleKey
-
-                      return (
-                        <View key={roleKey} className='relative mr-2 mb-2'>
-                          {isActive ? (
-                            <View
-                              className='absolute bg-black-100 border border-secondary rounded-lg px-3 py-2 z-20'
-                              style={{
-                                bottom: '100%',
-                                left: 0,
-                                marginBottom: 6,
-                                minWidth: 170
-                              }}
-                            >
-                              <Text className='text-xs text-gray-100 font-pregular'>
-                                {roleDescription}
-                              </Text>
-                            </View>
-                          ) : null}
-                          <TouchableOpacity
-                            activeOpacity={0.8}
-                            className='bg-black-100 border border-secondary rounded-full px-3 py-1'
-                            onPress={() =>
-                              setActiveRoleKey((current) =>
-                                current === roleKey ? null : roleKey
-                              )
-                            }
-                          >
-                            <Text className='text-xs text-secondary font-psemibold'>
-                              {roleName}
-                            </Text>
-                          </TouchableOpacity>
-                        </View>
-                      )
-                    })}
+                  <View className='mr-2 mb-2'>
+                    <View className='bg-black-100 border border-secondary rounded-full px-3 py-1'>
+                      <Text className='text-xs text-secondary font-psemibold'>
+                        {roleName}
+                      </Text>
+                    </View>
                   </View>
+                  {roleDescription ? (
+                    <Text className='text-xs text-gray-100 mt-1 text-center'>
+                      {roleDescription}
+                    </Text>
+                  ) : null}
                 </View>
               ) : null}
 
-              <View className='mt-5 flex-row'>
-                <InforBox
-                  title={postsQty}
-                  subTitle='Posts'
-                  containerStyles='mr-10'
-                  titleStyles='text-xl'
-                />
-                <InforBox
-                  title={`${upVoteQty}/${downVoteQty}`}
-                  subTitle='Upvote/Downvote'
-                  titleStyles='text-xl'
-                />
+              <View className='w-full mt-5 flex-row'>
+                {userStats.map((stat, index) => (
+                  <View
+                    key={stat.key}
+                    className={`flex-1 bg-black-100 border border-black-200 rounded-xl px-1 py-3 ${index < userStats.length - 1 ? 'mr-2' : ''}`}
+                  >
+                    <Text className='text-white text-center font-psemibold text-base'>
+                      {stat.value}
+                    </Text>
+                    <Text className='text-[10px] text-gray-100 text-center font-pregular mt-1'>
+                      {stat.label}
+                    </Text>
+                  </View>
+                ))}
               </View>
             </View>
           )}
