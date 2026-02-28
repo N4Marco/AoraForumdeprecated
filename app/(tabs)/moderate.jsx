@@ -11,14 +11,22 @@ import {
 import { useEffect, useState } from 'react'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import Toast from 'react-native-toast-message'
+import { router } from 'expo-router'
 
 import { getPendingPosts, reviewPost } from '../../lib/appwrite'
 import ModerationCard from '../../components/ModerationCard'
 import CustomButton from '../../components/CustomButton'
+import { useGlobalContext } from '../../context/GlobalProvider'
 
 const PAGE_SIZE = 10
 
 const Moderation = () => {
+  const { user, isLoading: isUserLoading } = useGlobalContext()
+  const roleName = String(user?.role ?? '')
+    .trim()
+    .toUpperCase()
+  const canModerate = roleName === 'MODERATOR' || roleName === 'SUPERADMIN'
+
   const [pendingPosts, setPendingPosts] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [isLoadingMore, setIsLoadingMore] = useState(false)
@@ -30,6 +38,7 @@ const Moderation = () => {
   const [actionState, setActionState] = useState({ postId: null, action: null })
 
   const fetchPendingPosts = async ({ reset = false } = {}) => {
+    if (!canModerate || isUserLoading) return
     if (!reset && (isLoading || refreshing || !hasMore || isLoadingMore)) return
 
     if (reset) {
@@ -75,17 +84,25 @@ const Moderation = () => {
   }
 
   useEffect(() => {
+    if (isUserLoading || canModerate) return
+    router.replace('/home')
+  }, [canModerate, isUserLoading])
+
+  useEffect(() => {
+    if (!canModerate || isUserLoading) return
     fetchPendingPosts({ reset: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [canModerate, isUserLoading])
 
   const onRefresh = async () => {
+    if (!canModerate || isUserLoading) return
     if (refreshing) return
     setRefreshing(true)
     await fetchPendingPosts({ reset: true })
   }
 
   const handleReview = async (postId, action) => {
+    if (!canModerate || isUserLoading) return
     setActionState({ postId: postId, action })
     try {
       await reviewPost({ postId, action })
@@ -109,6 +126,8 @@ const Moderation = () => {
       setActionState({ postId: null, action: null })
     }
   }
+
+  if (!canModerate) return null
 
   return (
     <SafeAreaProvider>

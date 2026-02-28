@@ -26,4 +26,4 @@ mynote.txt
 .agent/
 .agents/
 .claude/
-.skills-lock.json
+skills-lock.json

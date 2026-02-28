@@ -29,7 +29,7 @@ import {
 import useAppwrite from '../../lib/useAppwrite'
 import { useGlobalContext } from '../../context/GlobalProvider'
 import Toast from 'react-native-toast-message'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 const withAvatarCacheBuster = (avatar, cacheKey) => {
   if (!avatar) return null
@@ -53,7 +53,11 @@ const Profile = () => {
   const avatarUri = withAvatarCacheBuster(user?.avatar, avatarCacheKey)
   const avatarSource = avatarUri ? { uri: avatarUri } : images.profile
   const roleName = String(user?.role ?? '').trim()
-  const roleDescription = String(user?.description ?? '').trim()
+  const normalizedRoleName = roleName.toUpperCase()
+  const shouldShowRole = Boolean(roleName) && normalizedRoleName !== 'CUSTOMER'
+  const roleDescription = shouldShowRole
+    ? String(user?.description ?? '').trim()
+    : ''
   const safeNumber = (value) => {
     const parsed = Number(value)
     return Number.isFinite(parsed) ? parsed : 0
@@ -99,12 +103,6 @@ const Profile = () => {
     }
   }
 
-  useEffect(() => {
-    if (!user?.$id) return
-    void refetch()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.$id])
-
   const handlePickAvatar = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
@@ -118,6 +116,7 @@ const Profile = () => {
     }
 
     const avatar = result.assets[0]
+    const previousAvatar = user?.avatar ?? null
     setAvatarModalVisible(false)
     setIsAvatarUpdating(true)
     setAvatarCacheKey(Date.now())
@@ -136,12 +135,22 @@ const Profile = () => {
       text2: 'Uploading avatar...'
     })
 
-    const uploadPromise = updateProfile({ avatar })
-    setTimeout(() => {
-      void reloadCurrentUser()
-    }, 1200)
-    uploadPromise
+    updateProfile({ avatar })
+      .then((updatedProfile) => {
+        if (updatedProfile) {
+          setUser(updatedProfile)
+          setAvatarCacheKey(Date.now())
+        }
+      })
       .catch((error) => {
+        setUser((current) =>
+          current
+            ? {
+                ...current,
+                avatar: previousAvatar
+              }
+            : current
+        )
         Toast.show({
           type: 'error',
           text1: 'Error',
@@ -150,7 +159,6 @@ const Profile = () => {
       })
       .finally(() => {
         setIsAvatarUpdating(false)
-        void reloadCurrentUser()
       })
   }
 
@@ -222,13 +230,13 @@ const Profile = () => {
                 titleStyles='text-lg'
               />
 
-              {roleName ? (
+              {shouldShowRole ? (
                 <View className='mt-3 items-center'>
                   <Text className='text-xs text-gray-100 mb-2'>Role</Text>
                   <View className='mr-2 mb-2'>
                     <View className='bg-black-100 border border-secondary rounded-full px-3 py-1'>
                       <Text className='text-xs text-secondary font-psemibold'>
-                        {roleName}
+                        {normalizedRoleName}
                       </Text>
                     </View>
                   </View>
