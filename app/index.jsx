@@ -5,10 +5,47 @@ import { Redirect, router } from 'expo-router'
 import { images } from '../constants'
 import CustomButton from '../components/CustomButton'
 import { useGlobalContext } from '../context/GlobalProvider'
+import { useEffect, useState } from 'react'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 
 export default function App() {
   const { isLoading, isLoggedIn } = useGlobalContext()
-  if (!isLoading && isLoggedIn) return <Redirect href='/home' />
+  const [isFirstLaunch, setIsFirstLaunch] = useState(null)
+
+  useEffect(() => {
+    let isMounted = true
+
+    const checkFirstLaunch = async () => {
+      try {
+        const value = await AsyncStorage.getItem('hasLaunchedBefore')
+
+        if (!isMounted) return
+
+        if (value === null) {
+          await AsyncStorage.setItem('hasLaunchedBefore', 'true')
+          if (isMounted) setIsFirstLaunch(true)
+          return
+        }
+
+        setIsFirstLaunch(false)
+      } catch (error) {
+        console.log('Failed to check first launch flag:', error)
+        if (isMounted) setIsFirstLaunch(false)
+      }
+    }
+
+    checkFirstLaunch()
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  if (isFirstLaunch === null || (!isFirstLaunch && isLoading)) return null
+
+  if (!isFirstLaunch) {
+    return <Redirect href={isLoggedIn ? '/home' : '/sign-in'} />
+  }
 
   return (
     <SafeAreaProvider>

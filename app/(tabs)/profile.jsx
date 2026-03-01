@@ -31,42 +31,30 @@ import { useGlobalContext } from '../../context/GlobalProvider'
 import Toast from 'react-native-toast-message'
 import { useState } from 'react'
 
-const withAvatarCacheBuster = (avatar, cacheKey) => {
-  if (!avatar) return null
-  if (!avatar.startsWith('http://') && !avatar.startsWith('https://')) {
-    return avatar
-  }
-  return `${avatar}${avatar.includes('?') ? '&' : '?'}v=${cacheKey}`
-}
-
 const Profile = () => {
   const router = useRouter()
   const { user, setUser, setIsLoggedIn } = useGlobalContext()
   const { data: posts, refetch } = useAppwrite(() =>
-    user?.$id ? getPostsInProfile(user.$id) : []
+    getPostsInProfile(user.$id)
   )
 
   const [refreshing, setRefreshing] = useState(false)
   const [avatarModalVisible, setAvatarModalVisible] = useState(false)
-  const [avatarCacheKey, setAvatarCacheKey] = useState(Date.now())
+  const [avatarViewerVisible, setAvatarViewerVisible] = useState(false)
   const [isAvatarUpdating, setIsAvatarUpdating] = useState(false)
-  const avatarUri = withAvatarCacheBuster(user?.avatar, avatarCacheKey)
-  const avatarSource = avatarUri ? { uri: avatarUri } : images.profile
-  const roleName = String(user?.role ?? '').trim()
-  const normalizedRoleName = roleName.toUpperCase()
-  const shouldShowRole = Boolean(roleName) && normalizedRoleName !== 'CUSTOMER'
+  const shouldShowRole = user.role.length > 0 && user.role !== 'CUSTOMER'
   const roleDescription = shouldShowRole
-    ? String(user?.description ?? '').trim()
+    ? String(user.description ?? '').trim()
     : ''
   const safeNumber = (value) => {
     const parsed = Number(value)
     return Number.isFinite(parsed) ? parsed : 0
   }
-  const totalPosts = safeNumber(user?.totalPosts)
-  const publishedPostsQty = safeNumber(user?.publishedPostsQty)
-  const publishedUpVoteQty = safeNumber(user?.publishedUpVoteQty)
+  const totalPosts = safeNumber(user.totalPosts)
+  const publishedPostsQty = safeNumber(user.publishedPostsQty)
+  const publishedUpVoteQty = safeNumber(user.publishedUpVoteQty)
   const publishedDownVoteQty = safeNumber(
-    user?.publishedDownVoteQty ?? user?.publishedDownvoteQty
+    user.publishedDownVoteQty ?? user.publishedDownvoteQty
   )
   const userStats = [
     {
@@ -96,7 +84,6 @@ const Profile = () => {
       const latestUser = await getCurrentUser()
       if (latestUser) {
         setUser(latestUser)
-        setAvatarCacheKey(Date.now())
       }
     } catch {
       // no-op: avatar refresh can fail silently and recover on next screen refresh
@@ -104,6 +91,7 @@ const Profile = () => {
   }
 
   const handlePickAvatar = async () => {
+    setAvatarModalVisible(false)
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: true,
@@ -111,15 +99,12 @@ const Profile = () => {
       quality: 1
     })
     if (result.canceled || !result.assets?.length) {
-      setAvatarModalVisible(false)
       return
     }
 
     const avatar = result.assets[0]
-    const previousAvatar = user?.avatar ?? null
-    setAvatarModalVisible(false)
+    const previousAvatar = user.avatar ?? null
     setIsAvatarUpdating(true)
-    setAvatarCacheKey(Date.now())
     setUser((current) =>
       current
         ? {
@@ -139,7 +124,6 @@ const Profile = () => {
       .then((updatedProfile) => {
         if (updatedProfile) {
           setUser(updatedProfile)
-          setAvatarCacheKey(Date.now())
         }
       })
       .catch((error) => {
@@ -160,6 +144,11 @@ const Profile = () => {
       .finally(() => {
         setIsAvatarUpdating(false)
       })
+  }
+
+  const handleViewAvatar = () => {
+    setAvatarModalVisible(false)
+    setAvatarViewerVisible(true)
   }
 
   const onRefresh = async () => {
@@ -209,7 +198,7 @@ const Profile = () => {
               >
                 <View className='w-16 h-16 border border-secondary rounded-lg justify-center items-center overflow-hidden'>
                   <Image
-                    source={avatarSource}
+                    source={user.avatar ? { uri: user.avatar } : images.profile}
                     className='w-full h-full rounded-lg'
                     resizeMode='cover'
                   />
@@ -220,13 +209,10 @@ const Profile = () => {
                   ) : null}
                 </View>
               </TouchableOpacity>
-              <Text className='text-xs text-gray-100 mt-2'>
-                Tap avatar to change
-              </Text>
 
               <InforBox
-                title={user?.username}
-                containerStyles='mt-5'
+                title={user.username}
+                containerStyles='mt-2'
                 titleStyles='text-lg'
               />
 
@@ -236,7 +222,7 @@ const Profile = () => {
                   <View className='mr-2 mb-2'>
                     <View className='bg-black-100 border border-secondary rounded-full px-3 py-1'>
                       <Text className='text-xs text-secondary font-psemibold'>
-                        {normalizedRoleName}
+                        {user.role}
                       </Text>
                     </View>
                   </View>
@@ -296,20 +282,42 @@ const Profile = () => {
                 Update avatar
               </Text>
               <Text className='text-gray-100 text-sm mt-2'>
-                Choose an image from your device.
+                View current avatar or choose a new image.
               </Text>
+              <CustomButton
+                title='View image'
+                handlePress={handleViewAvatar}
+                containerStyles='mt-5 bg-black-200'
+                textStyles='text-white'
+              />
               <CustomButton
                 title='Choose image'
                 handlePress={handlePickAvatar}
-                containerStyles='mt-5'
+                containerStyles='mt-3'
                 isLoading={isAvatarUpdating}
               />
-              <CustomButton
-                title='Cancel'
-                handlePress={() => setAvatarModalVisible(false)}
-                containerStyles='mt-3 bg-black-200'
-                textStyles='text-white'
+            </Pressable>
+          </Pressable>
+        </Modal>
+        <Modal
+          visible={avatarViewerVisible}
+          transparent
+          animationType='fade'
+          onRequestClose={() => setAvatarViewerVisible(false)}
+        >
+          <Pressable
+            className='flex-1 bg-black/90 justify-center items-center px-5'
+            onPress={() => setAvatarViewerVisible(false)}
+          >
+            <Pressable className='w-full items-center' onPress={() => {}}>
+              <Image
+                source={user.avatar ? { uri: user.avatar } : images.profile}
+                className='w-full h-80'
+                resizeMode='contain'
               />
+              <Text className='text-gray-100 text-xs mt-4 text-center'>
+                Tap outside the image to close
+              </Text>
             </Pressable>
           </Pressable>
         </Modal>
