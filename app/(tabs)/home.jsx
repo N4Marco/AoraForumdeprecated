@@ -5,12 +5,11 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 
 import { images } from '../../constants'
 import SearchInput from '../../components/SearchInput'
-import Trending from '../../components/Trending'
 import EmptyState from '../../components/EmptyState'
 import PostCard from '../../components/PostCard'
 import CustomButton from '../../components/CustomButton'
 
-import { getNewestPosts, getPostsInHome } from '../../lib/appwrite'
+import { getPostsInHome } from '../../lib/appwrite'
 import useAppwrite from '../../lib/useAppwrite'
 import { useGlobalContext } from '../../context/GlobalProvider'
 import { router } from 'expo-router'
@@ -18,8 +17,7 @@ import { router } from 'expo-router'
 const Home = () => {
   const { user } = useGlobalContext()
 
-  const { data: posts, refetch } = useAppwrite(getPostsInHome)
-  const { data: newestPosts } = useAppwrite(getNewestPosts)
+  const { data: posts, refetch } = useAppwrite(() => getPostsInHome(3, 0))
 
   const [refreshing, setRefreshing] = useState(false)
   const onRefresh = async () => {
@@ -57,16 +55,6 @@ const Home = () => {
               </View>
 
               <SearchInput />
-
-              <View className='w-full flex-1'>
-                {newestPosts ? (
-                  <Trending posts={newestPosts} />
-                ) : (
-                  <Text className='text-lg font-pregular text-gray-100 my-5'>
-                    Just Uploading
-                  </Text>
-                )}
-              </View>
             </View>
           )}
           ListEmptyComponent={() => (
