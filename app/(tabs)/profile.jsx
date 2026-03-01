@@ -12,12 +12,13 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router'
 import * as ImagePicker from 'expo-image-picker'
+import Feather from '@expo/vector-icons/Feather'
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 
 import { icons, images } from '../../constants'
 
 import EmptyState from '../../components/EmptyState'
 import PostCard from '../../components/PostCard'
-import InforBox from '../../components/InforBox'
 import CustomButton from '../../components/CustomButton'
 
 import {
@@ -30,6 +31,7 @@ import useAppwrite from '../../lib/useAppwrite'
 import { useGlobalContext } from '../../context/GlobalProvider'
 import Toast from 'react-native-toast-message'
 import { useState } from 'react'
+import { setStringAsync } from 'expo-clipboard'
 
 const Profile = () => {
   const router = useRouter()
@@ -42,39 +44,46 @@ const Profile = () => {
   const [avatarModalVisible, setAvatarModalVisible] = useState(false)
   const [avatarViewerVisible, setAvatarViewerVisible] = useState(false)
   const [isAvatarUpdating, setIsAvatarUpdating] = useState(false)
-  const shouldShowRole = user.role.length > 0 && user.role !== 'CUSTOMER'
-  const roleDescription = shouldShowRole
-    ? String(user.description ?? '').trim()
-    : ''
-  const safeNumber = (value) => {
-    const parsed = Number(value)
-    return Number.isFinite(parsed) ? parsed : 0
-  }
-  const totalPosts = safeNumber(user.totalPosts)
-  const publishedPostsQty = safeNumber(user.publishedPostsQty)
-  const publishedUpVoteQty = safeNumber(user.publishedUpVoteQty)
-  const publishedDownVoteQty = safeNumber(
-    user.publishedDownVoteQty ?? user.publishedDownvoteQty
-  )
+  const shouldShowRole = user.role.roleName !== 'CUSTOMER'
+  const userDetails = [
+    {
+      key: 'date-of-birth',
+      label: 'Date of birth',
+      value:
+        user.dateOfBirth && /^\d{4}-\d{2}-\d{2}/.test(user.dateOfBirth)
+          ? user.dateOfBirth.slice(0, 10).split('-').reverse().join('-')
+          : user.dateOfBirth || '-'
+    },
+    {
+      key: 'sex',
+      label: 'Sex',
+      value: user.sex || '-'
+    },
+    {
+      key: 'game-account-id',
+      label: 'Game account ID',
+      value: user.gameAccountID || '-'
+    }
+  ]
   const userStats = [
     {
       key: 'total-posts',
-      value: totalPosts,
+      value: user.totalPosts,
       label: 'Total'
     },
     {
       key: 'published-posts',
-      value: publishedPostsQty,
+      value: user.publishedPostsQty,
       label: 'Published'
     },
     {
       key: 'published-upvotes',
-      value: publishedUpVoteQty,
+      value: user.publishedUpVoteQty,
       label: 'Upvotes'
     },
     {
       key: 'published-downvotes',
-      value: publishedDownVoteQty,
+      value: user.publishedDownVoteQty,
       label: 'Downvotes'
     }
   ]
@@ -151,6 +160,19 @@ const Profile = () => {
     setAvatarViewerVisible(true)
   }
 
+  const handleCopyGameAccountID = async () => {
+    if (!user.gameAccountID) {
+      return
+    }
+
+    await setStringAsync(String(user.gameAccountID))
+    Toast.show({
+      type: 'success',
+      text1: 'Success',
+      text2: 'Game account ID copied'
+    })
+  }
+
   const onRefresh = async () => {
     setRefreshing(true)
     await refetch()
@@ -181,7 +203,7 @@ const Profile = () => {
           keyExtractor={(item) => item.$id}
           renderItem={({ item }) => <PostCard post={item} />}
           ListHeaderComponent={() => (
-            <View className='w-full justify-end items-center mt-6 mb-2 px-4'>
+            <View className='w-full mt-6 mb-2 px-4'>
               <TouchableOpacity
                 className='w-full items-end mb-10'
                 onPress={logout}
@@ -192,47 +214,128 @@ const Profile = () => {
                   className='w-6 h-6'
                 />
               </TouchableOpacity>
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => setAvatarModalVisible(true)}
-              >
-                <View className='w-16 h-16 border border-secondary rounded-lg justify-center items-center overflow-hidden'>
-                  <Image
-                    source={user.avatar ? { uri: user.avatar } : images.profile}
-                    className='w-full h-full rounded-lg'
-                    resizeMode='cover'
-                  />
-                  {isAvatarUpdating ? (
-                    <View className='absolute inset-0 bg-black/60 justify-center items-center'>
-                      <ActivityIndicator size='small' color='#FFFFFF' />
-                    </View>
-                  ) : null}
-                </View>
-              </TouchableOpacity>
-
-              <InforBox
-                title={user.username}
-                containerStyles='mt-2'
-                titleStyles='text-lg'
-              />
-
-              {shouldShowRole ? (
-                <View className='mt-3 items-center'>
-                  <Text className='text-xs text-gray-100 mb-2'>Role</Text>
-                  <View className='mr-2 mb-2'>
-                    <View className='bg-black-100 border border-secondary rounded-full px-3 py-1'>
-                      <Text className='text-xs text-secondary font-psemibold'>
-                        {user.role}
-                      </Text>
-                    </View>
+              <View className='w-full flex-row items-center bg-black-100 border border-black-200 rounded-2xl p-4'>
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => setAvatarModalVisible(true)}
+                >
+                  <View className='w-24 h-24 border border-secondary rounded-xl justify-center items-center overflow-hidden'>
+                    <Image
+                      source={
+                        user.avatar ? { uri: user.avatar } : images.profile
+                      }
+                      className='w-full h-full rounded-xl'
+                      resizeMode='cover'
+                    />
+                    {isAvatarUpdating ? (
+                      <View className='absolute inset-0 bg-black/60 justify-center items-center'>
+                        <ActivityIndicator size='small' color='#FFFFFF' />
+                      </View>
+                    ) : null}
                   </View>
-                  {roleDescription ? (
-                    <Text className='text-xs text-gray-100 mt-1 text-center'>
-                      {roleDescription}
-                    </Text>
+                </TouchableOpacity>
+                <View className='self-stretch w-px bg-black-200 mx-4' />
+                <View className='flex-1'>
+                  <Text className='text-white font-psemibold text-lg'>
+                    {user.username}
+                  </Text>
+                  {shouldShowRole ? (
+                    <View className='mt-2'>
+                      <View className='bg-black-200 border border-secondary rounded-full px-3 py-1 self-start'>
+                        <Text className='text-xs text-secondary font-psemibold'>
+                          {user.role.roleName}
+                        </Text>
+                      </View>
+                      {user.role.description ? (
+                        <Text className='text-xs text-gray-100 mt-2'>
+                          {user.role.description}
+                        </Text>
+                      ) : null}
+                    </View>
                   ) : null}
+                  <View className='mt-2'>
+                    {userDetails.map((detail) => (
+                      <View key={detail.key}>
+                        {detail.key === 'date-of-birth' ? (
+                          <View className='flex-row items-center'>
+                            <Text className='text-[11px] text-white font-pregular mr-2'>
+                              {detail.label}:
+                            </Text>
+                            <View className='flex-row items-center border border-black-200 rounded-lg px-2 py-1'>
+                              <Feather
+                                name='calendar'
+                                size={12}
+                                color='#CDCDE0'
+                              />
+                              <Text className='text-[11px] text-gray-100 font-psemibold ml-1'>
+                                {detail.value}
+                              </Text>
+                            </View>
+                          </View>
+                        ) : detail.key === 'sex' ? (
+                          <View className='flex-row items-center'>
+                            <Text className='text-[11px] text-white font-pregular mr-2'>
+                              {detail.label}:
+                            </Text>
+                            <View className='flex-row items-center border border-black-200 rounded-lg px-2 py-1'>
+                              <MaterialCommunityIcons
+                                name={
+                                  user.sex === 'MALE'
+                                    ? 'gender-male'
+                                    : user.sex === 'FEMALE'
+                                      ? 'gender-female'
+                                      : 'incognito'
+                                }
+                                size={12}
+                                color={
+                                  user.sex === 'MALE'
+                                    ? '#60A5FA'
+                                    : user.sex === 'FEMALE'
+                                      ? '#F472B6'
+                                      : '#A1A1AA'
+                                }
+                              />
+                              <Text
+                                className='text-[11px] font-psemibold ml-1'
+                                style={{
+                                  color:
+                                    user.sex === 'MALE'
+                                      ? '#60A5FA'
+                                      : user.sex === 'FEMALE'
+                                        ? '#F472B6'
+                                        : '#A1A1AA'
+                                }}
+                              >
+                                {detail.value}
+                              </Text>
+                            </View>
+                          </View>
+                        ) : detail.key === 'game-account-id' &&
+                          user.gameAccountID ? (
+                          <View className='flex-row items-center'>
+                            <Text className='text-[11px] text-white font-pregular mr-2'>
+                              {detail.label}:
+                            </Text>
+                            <Pressable
+                              onPress={handleCopyGameAccountID}
+                              className='flex-row items-center border border-secondary rounded-lg px-2 py-1'
+                            >
+                              <Text className='text-[11px] text-secondary font-psemibold mr-2'>
+                                {detail.value}
+                              </Text>
+                              <Feather name='copy' size={12} color='#CDCDE0' />
+                            </Pressable>
+                          </View>
+                        ) : (
+                          <Text className='text-[11px] text-white font-pregular'>
+                            {detail.label}: {detail.value}
+                          </Text>
+                        )}
+                      </View>
+                    ))}
+                  </View>
                 </View>
-              ) : null}
+              </View>
 
               <View className='w-full mt-5 flex-row'>
                 {userStats.map((stat, index) => (
@@ -252,10 +355,17 @@ const Profile = () => {
             </View>
           )}
           ListEmptyComponent={() => (
-            <EmptyState
-              title='No video'
-              subtitle='You have no video created yet'
-            />
+            <View className='px-4'>
+              <EmptyState
+                title='No video'
+                subtitle='You have no video created yet'
+              />
+              <CustomButton
+                title='Create post'
+                handlePress={() => router.push('/create')}
+                containerStyles='w-full my-5'
+              />
+            </View>
           )}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />

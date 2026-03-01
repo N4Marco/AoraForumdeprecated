@@ -37,6 +37,7 @@
 - **react-native-keyboard-aware-scroll-view (0.9.5)**: Component cho việc kết hợp giữa ScrollView và KeyboardAvoidingView, vì dùng 2 cái component của React Native thì còn lâu bạn mới chỉnh đúng ý
 -- **react-native-toast-message (2.3.3)**: Thay thế cho Alert xấu v l của hệ thống
 -- **@react-native-async-storage/async-storage (2.2.0)**: Storage lưu local để check first launch
+-- **@react-native-clipboard/clipboard (1.16.3)**: Để copy dữ liệu vào keyboard
 
 ## 🧱 Backend
 - **react-native-appwrite (0.19.0)**: backend framework đi thuê, lưu ý là cài bản react-native-appwrite, bản appwrite là dành cho web
