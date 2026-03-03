@@ -6,6 +6,7 @@ import {
   Pressable,
   RefreshControl,
   Text,
+  TextInput,
   TouchableOpacity,
   View
 } from 'react-native'
@@ -20,6 +21,7 @@ import { icons, images } from '../../constants'
 import EmptyState from '../../components/EmptyState'
 import PostCard from '../../components/PostCard'
 import CustomButton from '../../components/CustomButton'
+import ProfileEditModal from '../../components/ProfileEditModal'
 
 import {
   getCurrentUser,
@@ -33,18 +35,40 @@ import Toast from 'react-native-toast-message'
 import { useState } from 'react'
 import { setStringAsync } from 'expo-clipboard'
 
+const isHttpUrl = (value = '') => /^https?:\/\/\S+$/i.test(value.trim())
+
 const Profile = () => {
   const router = useRouter()
   const { user, setUser, setIsLoggedIn } = useGlobalContext()
   const { data: posts, refetch } = useAppwrite(() =>
-    getPostsInProfile(user.$id)
+    user?.$id ? getPostsInProfile(user.$id) : Promise.resolve([])
   )
 
   const [refreshing, setRefreshing] = useState(false)
   const [avatarModalVisible, setAvatarModalVisible] = useState(false)
   const [avatarViewerVisible, setAvatarViewerVisible] = useState(false)
+  const [avatarUrlModalVisible, setAvatarUrlModalVisible] = useState(false)
+  const [avatarUrlInput, setAvatarUrlInput] = useState('')
   const [isAvatarUpdating, setIsAvatarUpdating] = useState(false)
-  const shouldShowRole = user.role.roleName !== 'CUSTOMER'
+  const [isEditProfileVisible, setIsEditProfileVisible] = useState(false)
+  const [submittingProfileField, setSubmittingProfileField] = useState(null)
+
+  if (!user) {
+    return (
+      <SafeAreaProvider>
+        <SafeAreaView className='bg-primary h-full'>
+          <View className='flex-1 items-center justify-center'>
+            <ActivityIndicator size='small' color='#FFFFFF' />
+            <Text className='text-gray-100 text-sm mt-3'>
+              Loading profile...
+            </Text>
+          </View>
+        </SafeAreaView>
+      </SafeAreaProvider>
+    )
+  }
+
+  const shouldShowRole = user?.role?.roleName !== 'CUSTOMER'
   const userDetails = [
     {
       key: 'date-of-birth',
@@ -95,7 +119,72 @@ const Profile = () => {
         setUser(latestUser)
       }
     } catch {
-      // no-op: avatar refresh can fail silently and recover on next screen refresh
+      // no-op: profile refresh can fail silently and recover on next screen refresh
+    }
+  }
+
+  const applyProfilePatch = (profilePatch = {}) => {
+    if (!profilePatch || Object.keys(profilePatch).length === 0) {
+      return
+    }
+    setUser((current) =>
+      current
+        ? {
+            ...current,
+            ...profilePatch
+          }
+        : current
+    )
+  }
+
+  const handleAvatarUpdate = async ({ avatarInput, optimisticAvatar }) => {
+    const previousAvatar = user.avatar ?? null
+    setIsAvatarUpdating(true)
+    setUser((current) =>
+      current
+        ? {
+            ...current,
+            avatar: optimisticAvatar
+          }
+        : current
+    )
+
+    Toast.show({
+      type: 'info',
+      text1: 'Info',
+      text2: 'Updating avatar...'
+    })
+
+    try {
+      const updatedProfile = await updateProfile({ avatar: avatarInput })
+      if (updatedProfile && Object.keys(updatedProfile).length > 0) {
+        applyProfilePatch(updatedProfile)
+      } else {
+        await reloadCurrentUser()
+      }
+      Toast.show({
+        type: 'success',
+        text1: 'Success',
+        text2: 'Avatar updated'
+      })
+      return true
+    } catch (error) {
+      setUser((current) =>
+        current
+          ? {
+              ...current,
+              avatar: previousAvatar
+            }
+          : current
+      )
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: error.message
+      })
+      return false
+    } finally {
+      setIsAvatarUpdating(false)
     }
   }
 
@@ -111,53 +200,79 @@ const Profile = () => {
       return
     }
 
-    const avatar = result.assets[0]
-    const previousAvatar = user.avatar ?? null
-    setIsAvatarUpdating(true)
-    setUser((current) =>
-      current
-        ? {
-            ...current,
-            avatar: avatar.uri
-          }
-        : current
-    )
-
-    Toast.show({
-      type: 'info',
-      text1: 'Info',
-      text2: 'Uploading avatar...'
+    const avatarAsset = result.assets[0]
+    await handleAvatarUpdate({
+      avatarInput: avatarAsset,
+      optimisticAvatar: avatarAsset.uri
     })
+  }
 
-    updateProfile({ avatar })
-      .then((updatedProfile) => {
-        if (updatedProfile) {
-          setUser(updatedProfile)
-        }
+  const handleOpenAvatarUrlModal = () => {
+    setAvatarModalVisible(false)
+    setAvatarUrlModalVisible(true)
+  }
+
+  const handleUpdateAvatarByUrl = async () => {
+    const normalizedAvatarUrl = avatarUrlInput.trim()
+    if (!isHttpUrl(normalizedAvatarUrl)) {
+      Toast.show({
+        type: 'info',
+        text1: 'Invalid URL',
+        text2: 'Please enter a valid http(s) image URL'
       })
-      .catch((error) => {
-        setUser((current) =>
-          current
-            ? {
-                ...current,
-                avatar: previousAvatar
-              }
-            : current
-        )
-        Toast.show({
-          type: 'error',
-          text1: 'Error',
-          text2: error.message
-        })
-      })
-      .finally(() => {
-        setIsAvatarUpdating(false)
-      })
+      return
+    }
+
+    setAvatarUrlModalVisible(false)
+    const isSuccess = await handleAvatarUpdate({
+      avatarInput: normalizedAvatarUrl,
+      optimisticAvatar: normalizedAvatarUrl
+    })
+    if (isSuccess) {
+      setAvatarUrlInput('')
+    }
   }
 
   const handleViewAvatar = () => {
     setAvatarModalVisible(false)
     setAvatarViewerVisible(true)
+  }
+
+  const handleSubmitProfileField = async (fieldKey, nextValue) => {
+    setSubmittingProfileField(fieldKey)
+    try {
+      const payload =
+        fieldKey === 'password'
+          ? { password: nextValue }
+          : { [fieldKey]: nextValue }
+      const updatedProfile = await updateProfile(payload)
+      if (fieldKey !== 'password') {
+        if (updatedProfile && Object.keys(updatedProfile).length > 0) {
+          applyProfilePatch(updatedProfile)
+        } else {
+          await reloadCurrentUser()
+        }
+      }
+
+      Toast.show({
+        type: 'success',
+        text1: 'Success',
+        text2:
+          fieldKey === 'password'
+            ? 'Password updated'
+            : `${fieldKey} updated successfully`
+      })
+      return true
+    } catch (error) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: error.message
+      })
+      return false
+    } finally {
+      setSubmittingProfileField(null)
+    }
   }
 
   const handleCopyGameAccountID = async () => {
@@ -175,8 +290,8 @@ const Profile = () => {
 
   const onRefresh = async () => {
     setRefreshing(true)
-    await refetch()
     await reloadCurrentUser()
+    await refetch()
     setRefreshing(false)
   }
 
@@ -204,16 +319,23 @@ const Profile = () => {
           renderItem={({ item }) => <PostCard post={item} />}
           ListHeaderComponent={() => (
             <View className='w-full mt-6 mb-2 px-4'>
-              <TouchableOpacity
-                className='w-full items-end mb-10'
-                onPress={logout}
-              >
-                <Image
-                  source={icons.logout}
-                  resizeMode='contain'
-                  className='w-6 h-6'
-                />
-              </TouchableOpacity>
+              <View className='w-full flex-row justify-between items-center mb-10 px-5'>
+                <TouchableOpacity
+                  className='mr-4'
+                  activeOpacity={0.7}
+                  onPress={() => setIsEditProfileVisible(true)}
+                >
+                  <Feather name='edit-2' size={20} color='#CDCDE0' />
+                </TouchableOpacity>
+                <TouchableOpacity activeOpacity={0.7} onPress={logout}>
+                  <Image
+                    source={icons.logout}
+                    resizeMode='contain'
+                    className='w-6 h-6'
+                  />
+                </TouchableOpacity>
+              </View>
+
               <View className='w-full flex-row items-center bg-black-100 border border-black-200 rounded-2xl p-4'>
                 <TouchableOpacity
                   activeOpacity={0.7}
@@ -256,7 +378,7 @@ const Profile = () => {
                   <View className='mt-2'>
                     {userDetails.map((detail) => (
                       <View key={detail.key}>
-                        {detail.key === 'date-of-birth' ? (
+                        {detail.key === 'date-of-birth' && user.dateOfBirth ? (
                           <View className='flex-row items-center'>
                             <Text className='text-[11px] text-white font-pregular mr-2'>
                               {detail.label}:
@@ -371,6 +493,7 @@ const Profile = () => {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
         />
+
         <Modal
           visible={avatarModalVisible}
           transparent
@@ -392,7 +515,7 @@ const Profile = () => {
                 Update avatar
               </Text>
               <Text className='text-gray-100 text-sm mt-2'>
-                View current avatar or choose a new image.
+                Choose image in your device or update directly by URL.
               </Text>
               <CustomButton
                 title='View image'
@@ -401,14 +524,64 @@ const Profile = () => {
                 textStyles='text-white'
               />
               <CustomButton
-                title='Choose image'
+                title='Choose image in your device'
                 handlePress={handlePickAvatar}
                 containerStyles='mt-3'
+                isLoading={isAvatarUpdating}
+              />
+              <CustomButton
+                title='Update with image URL'
+                handlePress={handleOpenAvatarUrlModal}
+                containerStyles='mt-3 bg-black-200'
+                textStyles='text-white'
                 isLoading={isAvatarUpdating}
               />
             </Pressable>
           </Pressable>
         </Modal>
+
+        <Modal
+          visible={avatarUrlModalVisible}
+          transparent
+          animationType='fade'
+          onRequestClose={() => setAvatarUrlModalVisible(false)}
+        >
+          <Pressable
+            className='flex-1 bg-black/70 justify-end'
+            onPress={() => setAvatarUrlModalVisible(false)}
+          >
+            <Pressable
+              className='bg-primary rounded-t-3xl px-4 pt-5 pb-8'
+              onPress={() => {}}
+            >
+              <View className='items-center mb-4'>
+                <View className='w-10 h-1.5 rounded-full bg-black-200' />
+              </View>
+              <Text className='text-white font-psemibold text-lg'>
+                Update avatar by URL
+              </Text>
+              <Text className='text-gray-100 text-sm mt-2'>
+                Paste a public http(s) image URL.
+              </Text>
+              <TextInput
+                value={avatarUrlInput}
+                onChangeText={setAvatarUrlInput}
+                placeholder='https://example.com/avatar.jpg'
+                placeholderTextColor='#7B7B8B'
+                autoCapitalize='none'
+                autoCorrect={false}
+                className='mt-4 border border-black-200 rounded-xl bg-black-200 text-white px-3 py-3 text-sm'
+              />
+              <CustomButton
+                title='Submit URL'
+                handlePress={handleUpdateAvatarByUrl}
+                containerStyles='mt-4'
+                isLoading={isAvatarUpdating}
+              />
+            </Pressable>
+          </Pressable>
+        </Modal>
+
         <Modal
           visible={avatarViewerVisible}
           transparent
@@ -431,6 +604,14 @@ const Profile = () => {
             </Pressable>
           </Pressable>
         </Modal>
+
+        <ProfileEditModal
+          visible={isEditProfileVisible}
+          onClose={() => setIsEditProfileVisible(false)}
+          user={user}
+          onSubmitField={handleSubmitProfileField}
+          submittingField={submittingProfileField}
+        />
       </SafeAreaView>
     </SafeAreaProvider>
   )
