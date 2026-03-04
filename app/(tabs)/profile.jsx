@@ -58,20 +58,43 @@ const Profile = () => {
   const [isAvatarUpdating, setIsAvatarUpdating] = useState(false)
   const [isEditProfileVisible, setIsEditProfileVisible] = useState(false)
   const [submittingProfileField, setSubmittingProfileField] = useState(null)
-  const [isShowingRoleTag, setIsShowingRoleTag] = useState(true)
+  const [roleInfoStep, setRoleInfoStep] = useState(0)
   const roleInfoOpacity = useRef(new Animated.Value(1)).current
   const roleInfoTranslateY = useRef(new Animated.Value(0)).current
   const isRoleInfoAnimatingRef = useRef(false)
+  const roleInfoItems = [
+    { type: 'badge', value: user?.role.roleName },
+    {
+      type: 'text',
+      value: user?.role?.description || 'No role description'
+    },
+    {
+      type: 'text',
+      value: `Joined at ${(() => {
+        if (!user?.role.joinedAt) return '-'
+
+        const date = new Date(user.role.joinedAt)
+        if (Number.isNaN(date.getTime())) return '-'
+
+        const day = String(date.getDate()).padStart(2, '0')
+        const month = String(date.getMonth() + 1).padStart(2, '0')
+        const year = date.getFullYear()
+        return `${day}/${month}/${year}`
+      })()}`
+    }
+  ]
+  const currentRoleInfo = roleInfoItems[roleInfoStep]
   const hasBio = user?.bio
 
   const handleToggleRoleInfo = () => {
-    if (user.role.roleName === 'CUSTOMER' || isRoleInfoAnimatingRef.current) {
+    if (user?.role?.roleName === 'CUSTOMER' || isRoleInfoAnimatingRef.current) {
       return
     }
 
-    const nextIsShowingRoleTag = !isShowingRoleTag
-    const exitOffset = isShowingRoleTag ? -10 : 10
-    const entryOffset = nextIsShowingRoleTag ? -10 : 10
+    const nextRoleInfoStep = (roleInfoStep + 1) % roleInfoItems.length
+    const isWrapAround = nextRoleInfoStep === 0
+    const exitOffset = isWrapAround ? 10 : -10
+    const entryOffset = isWrapAround ? -10 : 10
 
     isRoleInfoAnimatingRef.current = true
     Animated.parallel([
@@ -86,31 +109,41 @@ const Profile = () => {
         useNativeDriver: true
       })
     ]).start(() => {
-      setIsShowingRoleTag(nextIsShowingRoleTag)
+      roleInfoOpacity.setValue(0)
       roleInfoTranslateY.setValue(entryOffset)
-      Animated.parallel([
-        Animated.timing(roleInfoOpacity, {
-          toValue: 1,
-          duration: 180,
-          useNativeDriver: true
-        }),
-        Animated.timing(roleInfoTranslateY, {
-          toValue: 0,
-          duration: 180,
-          useNativeDriver: true
+      setRoleInfoStep(nextRoleInfoStep)
+
+      requestAnimationFrame(() => {
+        Animated.parallel([
+          Animated.timing(roleInfoOpacity, {
+            toValue: 1,
+            duration: 180,
+            useNativeDriver: true
+          }),
+          Animated.timing(roleInfoTranslateY, {
+            toValue: 0,
+            duration: 180,
+            useNativeDriver: true
+          })
+        ]).start(() => {
+          isRoleInfoAnimatingRef.current = false
         })
-      ]).start(() => {
-        isRoleInfoAnimatingRef.current = false
       })
     })
   }
 
   useEffect(() => {
-    setIsShowingRoleTag(true)
+    setRoleInfoStep(0)
     roleInfoOpacity.setValue(1)
     roleInfoTranslateY.setValue(0)
     isRoleInfoAnimatingRef.current = false
-  }, [roleInfoOpacity, roleInfoTranslateY])
+  }, [
+    user?.role?.roleName,
+    user?.role?.description,
+    user?.role?.joinedAt,
+    roleInfoOpacity,
+    roleInfoTranslateY
+  ])
 
   if (!user) {
     return (
@@ -407,10 +440,10 @@ const Profile = () => {
                         transform: [{ translateY: roleInfoTranslateY }]
                       }}
                     >
-                      {isShowingRoleTag ? (
+                      {currentRoleInfo.type === 'badge' ? (
                         <View className='self-center bg-black-200 border border-secondary rounded-full px-3 py-1'>
                           <Text className='text-xs text-secondary font-psemibold'>
-                            {user.role.roleName}
+                            {currentRoleInfo.value}
                           </Text>
                         </View>
                       ) : (
@@ -418,7 +451,7 @@ const Profile = () => {
                           className='text-xs text-gray-100 text-center'
                           numberOfLines={2}
                         >
-                          {user.role.description}
+                          {currentRoleInfo.value}
                         </Text>
                       )}
                     </Animated.View>
