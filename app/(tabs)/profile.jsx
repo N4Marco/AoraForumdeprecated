@@ -252,9 +252,8 @@ const Profile = () => {
       const updatedProfile = await updateProfile({ avatar: avatarInput })
       if (updatedProfile && Object.keys(updatedProfile).length > 0) {
         applyProfilePatch(updatedProfile)
-      } else {
-        await reloadCurrentUser()
       }
+      onRefresh()
       Toast.show({
         type: 'success',
         text1: 'Success',
@@ -342,9 +341,8 @@ const Profile = () => {
       if (fieldKey !== 'password') {
         if (updatedProfile && Object.keys(updatedProfile).length > 0) {
           applyProfilePatch(updatedProfile)
-        } else {
-          await reloadCurrentUser()
         }
+        onRefresh()
       }
 
       Toast.show({
