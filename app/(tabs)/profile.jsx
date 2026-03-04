@@ -35,6 +35,7 @@ import { useGlobalContext } from '../../context/GlobalProvider'
 import Toast from 'react-native-toast-message'
 import { useEffect, useRef, useState } from 'react'
 import { setStringAsync } from 'expo-clipboard'
+import useNetworkStatus from '../../hooks/useNetworkStatus'
 
 const isHttpUrl = (value = '') => /^https?:\/\/\S+$/i.test(value.trim())
 
@@ -48,6 +49,9 @@ const Profile = () => {
       deps: [user?.$id]
     }
   )
+
+  const { isOnline, isCheckingConnection } = useNetworkStatus()
+  const isOffline = !isCheckingConnection && !isOnline
 
   const [isRefreshingProfile, setIsRefreshingProfile] = useState(false)
   const [isRefreshingPosts, setIsRefreshingPosts] = useState(false)
@@ -85,6 +89,19 @@ const Profile = () => {
   ]
   const currentRoleInfo = roleInfoItems[roleInfoStep]
   const hasBio = user?.bio
+
+  const ensureOnlineOrNotify = (actionLabel = 'continue') => {
+    if (!isOffline) {
+      return true
+    }
+
+    Toast.show({
+      type: 'info',
+      text1: 'Offline',
+      text2: `No internet connection. Please reconnect to ${actionLabel}.`
+    })
+    return false
+  }
 
   const handleToggleRoleInfo = () => {
     if (user?.role?.roleName === 'CUSTOMER' || isRoleInfoAnimatingRef.current) {
@@ -231,6 +248,10 @@ const Profile = () => {
   }
 
   const handleAvatarUpdate = async ({ avatarInput, optimisticAvatar }) => {
+    if (!ensureOnlineOrNotify('update avatar')) {
+      return false
+    }
+
     const previousAvatar = user.avatar ?? null
     setIsAvatarUpdating(true)
     setUser((current) =>
@@ -331,6 +352,10 @@ const Profile = () => {
   }
 
   const handleSubmitProfileField = async (fieldKey, nextValue) => {
+    if (!ensureOnlineOrNotify('update profile')) {
+      return false
+    }
+
     setSubmittingProfileField(fieldKey)
     try {
       const payload =
@@ -380,6 +405,10 @@ const Profile = () => {
   }
 
   const onRefresh = () => {
+    if (!ensureOnlineOrNotify('refresh profile')) {
+      return
+    }
+
     setIsRefreshingProfile(true)
     setIsRefreshingPosts(true)
 
@@ -418,6 +447,25 @@ const Profile = () => {
           renderItem={({ item }) => <PostCard post={item} />}
           ListHeaderComponent={() => (
             <View className='w-full my-6 px-4'>
+              {isOffline ? (
+                <View className='w-full mb-4 bg-red-500/10 border border-red-500 rounded-xl px-3 py-3'>
+                  <Text className='text-red-300 font-psemibold text-xs'>
+                    You are offline
+                  </Text>
+                  <Text className='text-red-200 text-[11px] mt-1'>
+                    Profile updates are disabled until internet reconnects.
+                  </Text>
+                  <Pressable
+                    onPress={onRefresh}
+                    className='mt-2 self-start border border-red-400 rounded-lg px-3 py-1.5'
+                  >
+                    <Text className='text-red-200 text-[11px] font-psemibold'>
+                      {refreshing ? 'Checking...' : 'Retry connection'}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
+
               <View className='w-full flex-row items-center mb-8'>
                 <TouchableOpacity
                   className='w-10 h-10 items-center justify-center'
@@ -474,7 +522,10 @@ const Profile = () => {
               <View className='w-full flex-row items-center bg-black-100 border border-black-200 rounded-2xl p-4'>
                 <TouchableOpacity
                   activeOpacity={0.7}
-                  onPress={() => setAvatarModalVisible(true)}
+                  onPress={() => {
+                    if (!ensureOnlineOrNotify('update avatar')) return
+                    setAvatarModalVisible(true)
+                  }}
                 >
                   <View className='w-24 h-24 border border-secondary rounded-xl justify-center items-center overflow-hidden'>
                     <Image
@@ -768,6 +819,7 @@ const Profile = () => {
           user={user}
           onSubmitField={handleSubmitProfileField}
           submittingField={submittingProfileField}
+          isOffline={isOffline}
         />
       </SafeAreaView>
     </SafeAreaProvider>

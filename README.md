@@ -38,6 +38,7 @@
 -- **react-native-toast-message (2.3.3)**: Thay thế cho Alert xấu v l của hệ thống
 -- **@react-native-async-storage/async-storage (2.2.0)**: Storage lưu local để check first launch
 -- **@react-native-clipboard/clipboard (1.16.3)**: Để copy dữ liệu vào keyboard
+-- **@react-native-community/netinfo (11.4.1)**: Check kết nối mạng
 
 ## 🧱 Backend
 - **react-native-appwrite (0.19.0)**: backend framework đi thuê, lưu ý là cài bản react-native-appwrite, bản appwrite là dành cho web

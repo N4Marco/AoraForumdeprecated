@@ -24,7 +24,14 @@ const buildPublishedPostsQueries = ({
 } = {}) => {
   const queries = [
     Query.equal('status', 'PUBLISHED'),
-    Query.select(['*', 'creator.*', 'topic.*']),
+    Query.select([
+      '*',
+      'creator.$id',
+      'creator.username',
+      'creator.avatar',
+      'topic.$id',
+      'topic.name'
+    ]),
     Query.orderDesc('$createdAt'),
     ...extraQueries
   ]
@@ -46,7 +53,14 @@ const buildPendingPostsQueries = ({
 } = {}) => {
   const queries = [
     Query.equal('status', 'PENDING'),
-    Query.select(['*', 'creator.*', 'topic.*']),
+    Query.select([
+      '*',
+      'creator.$id',
+      'creator.username',
+      'creator.avatar',
+      'topic.$id',
+      'topic.name'
+    ]),
     Query.orderDesc('$createdAt'),
     ...extraQueries
   ]
@@ -130,7 +144,14 @@ export const getPostsInProfile = async (userId, limit, offset) => {
       tableId: postsPublicCollectionId,
       queries: [
         Query.equal('creator', userId),
-        Query.select(['*', 'creator.*', 'topic.*']),
+        Query.select([
+          '*',
+          'creator.$id',
+          'creator.username',
+          'creator.avatar',
+          'topic.$id',
+          'topic.name'
+        ]),
         Query.orderDesc('$createdAt')
       ]
     })

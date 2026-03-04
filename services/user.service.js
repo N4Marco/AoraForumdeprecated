@@ -12,9 +12,29 @@ import {
   tablesDB,
   usersPublicCollectionId
 } from '../lib/appwrite.client'
+import {
+  assertOnlineConnection,
+  resolveErrorMessage,
+  withNetworkRetry
+} from '../lib/netinfo'
+
+const runWithNetworkRetry = (operation, options = {}) =>
+  withNetworkRetry(operation, {
+    ...options,
+    onRetry: ({ action, attempt, delayMs, reason }) => {
+      logAppwriteCall('users.networkRetry', {
+        action,
+        attempt,
+        delayMs,
+        reason
+      })
+    }
+  })
 
 export const signUp = async (email, password, username) => {
   try {
+    await assertOnlineConnection()
+
     const functionPayload = await executeUsersFunction(
       {
         email,
@@ -39,19 +59,23 @@ export const signUp = async (email, password, username) => {
     return createdUser
   } catch (error) {
     console.log(error)
-    throw new Error('Failed to create new user.')
+    throw new Error(resolveErrorMessage(error, 'Failed to create new user.'))
   }
 }
 
 const createClientSession = async (email, password) => {
   try {
-    return await account.createEmailPasswordSession({
-      email: email,
-      password: password
-    })
+    return await runWithNetworkRetry(
+      () =>
+        account.createEmailPasswordSession({
+          email: email,
+          password: password
+        }),
+      { action: 'users.createClientSession' }
+    )
   } catch (error) {
     console.log(error)
-    throw new Error('Failed to create new session.')
+    throw new Error(resolveErrorMessage(error, 'Failed to create new session.'))
   }
 }
 
@@ -65,20 +89,26 @@ export const signIn = async (email, password) => {
     return session
   } catch (error) {
     console.log(error.message)
-    throw new Error('Failed to sign in, please try again')
+    throw new Error(
+      resolveErrorMessage(error, 'Failed to sign in, please try again')
+    )
   }
 }
 
 export const signOut = async () => {
   try {
-    const session = await account.deleteSession({
-      sessionId: 'current'
-    })
+    const session = await runWithNetworkRetry(
+      () =>
+        account.deleteSession({
+          sessionId: 'current'
+        }),
+      { action: 'users.signOut', maxRetries: 1 }
+    )
     logAppwriteCall('users.signOut', { sessionId: 'current' })
 
     return session
   } catch (error) {
-    throw new Error(error.message ?? 'Failed to sign out')
+    throw new Error(resolveErrorMessage(error, 'Failed to sign out'))
   }
 }
 
@@ -86,7 +116,9 @@ export async function getAccount(options = {}) {
   const { logAction = true } = options
 
   try {
-    const currentAccount = await account.get()
+    const currentAccount = await runWithNetworkRetry(() => account.get(), {
+      action: 'users.getAccount'
+    })
     if (logAction) {
       logAppwriteCall('users.getAccount', {
         ...currentAccount
@@ -104,7 +136,7 @@ export async function getAccount(options = {}) {
       return null
     }
     console.log(error.message)
-    throw new Error('Failed to get account')
+    throw new Error(resolveErrorMessage(error, 'Failed to get account'))
   }
 }
 
@@ -117,20 +149,29 @@ export const getCurrentUser = async (options = {}) => {
       return null
     }
 
-    const users = await tablesDB.listRows({
-      databaseId: databaseId,
-      tableId: usersPublicCollectionId,
-      queries: [
-        Query.equal('accountId', currentAccount.$id),
-        Query.select([
-          '*',
-          'userRole.$createdAt',
-          'userRole.role.name',
-          'userRole.role.description'
-        ]),
-        Query.limit(1)
-      ]
-    })
+    const users = await runWithNetworkRetry(
+      () =>
+        tablesDB.listRows({
+          databaseId: databaseId,
+          tableId: usersPublicCollectionId,
+          queries: [
+            Query.equal('accountId', currentAccount.$id),
+            Query.select([
+              '*',
+              'userRole.$createdAt',
+              'userRole.role.name',
+              'userRole.role.description'
+            ]),
+            Query.limit(1)
+          ]
+        }),
+      { action: 'users.getCurrentUser' }
+    )
+
+    if (!users?.rows?.length) {
+      throw new Error('Current user profile not found')
+    }
+
     const currentUser = users.rows[0]
     const profile = {
       $id: currentUser.$id,
@@ -172,7 +213,7 @@ export const getCurrentUser = async (options = {}) => {
       return null
     }
     console.log(error.message)
-    throw new Error('Failed to get current user')
+    throw new Error(resolveErrorMessage(error, 'Failed to get current user'))
   }
 }
 
@@ -235,21 +276,25 @@ const uploadAvatarAsset = async (asset = {}) => {
   const fileName = getAvatarFileName(asset)
   const mimeType = getAvatarMimeType(asset, fileName)
   const size = getAvatarSize(asset)
-  const uploadedFile = await storage.createFile({
-    bucketId: storageId,
-    fileId: ID.unique(),
-    file: {
-      name: fileName,
-      type: mimeType,
-      size: size,
-      uri: asset.uri
-    },
-    permissions: [
-      Permission.read(Role.any()),
-      Permission.update(Role.user(currentAccount.$id)),
-      Permission.delete(Role.user(currentAccount.$id))
-    ]
-  })
+  const uploadedFile = await runWithNetworkRetry(
+    () =>
+      storage.createFile({
+        bucketId: storageId,
+        fileId: ID.unique(),
+        file: {
+          name: fileName,
+          type: mimeType,
+          size: size,
+          uri: asset.uri
+        },
+        permissions: [
+          Permission.read(Role.any()),
+          Permission.update(Role.user(currentAccount.$id)),
+          Permission.delete(Role.user(currentAccount.$id))
+        ]
+      }),
+    { action: 'users.uploadAvatarAsset' }
+  )
 
   const avatarUrl = storage
     .getFileViewURL(storageId, uploadedFile.$id)
@@ -337,13 +382,12 @@ export const updateProfile = async ({
       return {}
     }
 
-    const functionPayload = await executeUsersFunction(
-      payload,
-      'PATCH',
-      '/update',
-      {
-        logInternal: false
-      }
+    const functionPayload = await runWithNetworkRetry(
+      () =>
+        executeUsersFunction(payload, 'PATCH', '/update', {
+          logInternal: false
+        }),
+      { action: 'users.updateProfile' }
     )
     const profilePatch = pickProfilePatch(functionPayload?.user)
 
@@ -365,7 +409,10 @@ export const updateProfile = async ({
     }
     console.log(error)
     throw new Error(
-      error.message ?? 'Some thing wrong happen when updating profile'
+      resolveErrorMessage(
+        error,
+        'Some thing wrong happened when updating profile'
+      )
     )
   }
 }

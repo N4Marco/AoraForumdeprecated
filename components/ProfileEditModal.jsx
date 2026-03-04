@@ -10,13 +10,13 @@ import {
 import { useEffect, useState } from 'react'
 import Toast from 'react-native-toast-message'
 
-const createDraftState = () => ({
-  email: '',
-  phone: '',
-  dateOfBirth: '',
-  sex: '',
-  gameAccountID: '',
-  bio: '',
+const createDraftState = (user = {}) => ({
+  email: user?.email ?? '',
+  phone: user?.phone ?? '',
+  dateOfBirth: user?.dateOfBirth ?? '',
+  sex: user?.sex ?? '',
+  gameAccountID: user?.gameAccountID ?? '',
+  bio: typeof user?.bio === 'string' ? user.bio.slice(0, 256) : '',
   password: ''
 })
 
@@ -25,20 +25,20 @@ const ProfileEditModal = ({
   onClose,
   user,
   onSubmitField,
-  submittingField
+  submittingField,
+  isOffline = false
 }) => {
-  const [draft, setDraft] = useState(createDraftState())
+  const [draft, setDraft] = useState(createDraftState(user))
 
   useEffect(() => {
     if (!visible) return
-    setDraft(createDraftState())
-  }, [visible, user?.$id])
+    setDraft(createDraftState(user))
+  }, [visible, user?.$id, user])
 
   const rows = [
     {
       key: 'email',
       label: 'Email',
-      currentValue: user?.email,
       keyboardType: 'email-address',
       autoCapitalize: 'none',
       secureTextEntry: false
@@ -46,7 +46,6 @@ const ProfileEditModal = ({
     {
       key: 'phone',
       label: 'Phone',
-      currentValue: user?.phone,
       keyboardType: 'phone-pad',
       autoCapitalize: 'none',
       secureTextEntry: false
@@ -54,7 +53,6 @@ const ProfileEditModal = ({
     {
       key: 'dateOfBirth',
       label: 'Date of birth',
-      currentValue: user?.dateOfBirth,
       keyboardType: 'default',
       autoCapitalize: 'none',
       secureTextEntry: false
@@ -62,7 +60,6 @@ const ProfileEditModal = ({
     {
       key: 'sex',
       label: 'Sex',
-      currentValue: user?.sex,
       keyboardType: 'default',
       autoCapitalize: 'characters',
       secureTextEntry: false
@@ -70,7 +67,6 @@ const ProfileEditModal = ({
     {
       key: 'gameAccountID',
       label: 'Game account ID',
-      currentValue: user?.gameAccountID,
       keyboardType: 'default',
       autoCapitalize: 'none',
       secureTextEntry: false
@@ -78,7 +74,6 @@ const ProfileEditModal = ({
     {
       key: 'bio',
       label: 'Bio',
-      currentValue: user?.bio,
       keyboardType: 'default',
       autoCapitalize: 'sentences',
       secureTextEntry: false,
@@ -89,7 +84,6 @@ const ProfileEditModal = ({
     {
       key: 'password',
       label: 'Password',
-      currentValue: '',
       keyboardType: 'default',
       autoCapitalize: 'none',
       secureTextEntry: true
@@ -99,17 +93,46 @@ const ProfileEditModal = ({
   const handleSubmitRow = async (row) => {
     const rawValue =
       row.key === 'bio' ? draft[row.key].slice(0, 256) : draft[row.key]
-    const nextValue = rawValue.trim()
-    if (!nextValue) {
+    const nextValue = row.key === 'password' ? rawValue.trim() : rawValue
+
+    if (isOffline) {
+      Toast.show({
+        type: 'info',
+        text1: 'Offline',
+        text2: 'Reconnect internet before submitting changes'
+      })
+      return
+    }
+
+    if (row.key === 'password' && !nextValue) {
       Toast.show({
         type: 'info',
         text1: 'Missing value',
-        text2: `Please input new ${row.label.toLowerCase()}`
+        text2: 'Please input new password'
       })
       return
     }
 
     const isSuccess = await onSubmitField(row.key, nextValue)
+    if (isSuccess) {
+      setDraft((current) => ({
+        ...current,
+        [row.key]: row.key === 'password' ? '' : nextValue
+      }))
+    }
+  }
+
+  const handleDeleteRow = async (row) => {
+    if (isOffline) {
+      Toast.show({
+        type: 'info',
+        text1: 'Offline',
+        text2: 'Reconnect internet before deleting this value'
+      })
+      return
+    }
+
+    const isSuccess = await onSubmitField(row.key, '')
     if (isSuccess) {
       setDraft((current) => ({
         ...current,
@@ -137,8 +160,25 @@ const ProfileEditModal = ({
             Edit profile
           </Text>
           <Text className='text-gray-100 text-sm mt-2'>
-            Update each field with the button on the right.
+            Edit value, then submit or delete.
           </Text>
+
+          {isOffline ? (
+            <View className='mt-3 bg-red-500/10 border border-red-500 rounded-xl px-3 py-2'>
+              <Text className='text-red-200 text-xs font-psemibold'>
+                Offline mode: submit/delete is temporarily disabled.
+              </Text>
+            </View>
+          ) : null}
+
+          {submittingField ? (
+            <View className='mt-3 flex-row items-center bg-black-100 border border-black-200 rounded-xl px-3 py-2'>
+              <ActivityIndicator size='small' color='#FFFFFF' />
+              <Text className='text-gray-100 text-xs ml-2'>
+                Saving {submittingField}...
+              </Text>
+            </View>
+          ) : null}
 
           <ScrollView
             className='mt-4'
@@ -146,9 +186,10 @@ const ProfileEditModal = ({
             keyboardShouldPersistTaps='handled'
           >
             {rows.map((row) => {
-              const isPassword = row.key === 'password'
               const isSubmitting = submittingField === row.key
               const isBio = row.key === 'bio'
+              const isPassword = row.key === 'password'
+              const isDisabled = isSubmitting || isOffline
 
               return (
                 <View
@@ -158,62 +199,43 @@ const ProfileEditModal = ({
                   <Text className='text-white font-psemibold text-sm'>
                     {row.label}
                   </Text>
-                  <View className='flex-row mt-3'>
-                    <View className='flex-1 mr-3'>
-                      {!isPassword ? (
-                        <>
-                          <Text className='text-[11px] text-gray-100 mb-1'>
-                            Current
-                          </Text>
-                          <TextInput
-                            editable={false}
-                            value={row.currentValue ?? ''}
-                            placeholder='-'
-                            placeholderTextColor='#7B7B8B'
-                            multiline={isBio}
-                            numberOfLines={isBio ? 3 : undefined}
-                            textAlignVertical={isBio ? 'top' : 'center'}
-                            className={`border border-black-200 rounded-xl bg-black-200 text-gray-100 px-3 text-sm ${isBio ? 'py-2 min-h-[92px]' : 'py-3'}`}
-                          />
-                        </>
-                      ) : null}
 
-                      <Text
-                        className={`text-[11px] text-gray-100 mb-1 ${isPassword ? '' : 'mt-3'}`}
-                      >
-                        New
-                      </Text>
-                      <TextInput
-                        value={draft[row.key]}
-                        onChangeText={(value) =>
-                          setDraft((current) => ({
-                            ...current,
-                            [row.key]: isBio ? value.slice(0, 256) : value
-                          }))
-                        }
-                        placeholder={`New ${row.label.toLowerCase()}`}
-                        placeholderTextColor='#7B7B8B'
-                        secureTextEntry={row.secureTextEntry}
-                        keyboardType={row.keyboardType}
-                        autoCapitalize={row.autoCapitalize}
-                        autoCorrect={false}
-                        multiline={Boolean(row.multiline)}
-                        numberOfLines={row.numberOfLines}
-                        maxLength={row.maxLength}
-                        textAlignVertical={isBio ? 'top' : 'center'}
-                        className={`border border-black-200 rounded-xl bg-black-200 text-white px-3 text-sm ${isBio ? 'py-2 min-h-[92px]' : 'py-3'}`}
-                      />
-                      {isBio ? (
-                        <Text className='text-[10px] text-gray-100 mt-1 text-right'>
-                          {draft.bio.length}/256
-                        </Text>
-                      ) : null}
-                    </View>
+                  <TextInput
+                    value={draft[row.key]}
+                    onChangeText={(value) =>
+                      setDraft((current) => ({
+                        ...current,
+                        [row.key]: isBio ? value.slice(0, 256) : value
+                      }))
+                    }
+                    placeholder={
+                      isPassword
+                        ? 'Enter new password'
+                        : `Enter ${row.label.toLowerCase()}`
+                    }
+                    placeholderTextColor='#7B7B8B'
+                    secureTextEntry={row.secureTextEntry}
+                    keyboardType={row.keyboardType}
+                    autoCapitalize={row.autoCapitalize}
+                    autoCorrect={false}
+                    multiline={Boolean(row.multiline)}
+                    numberOfLines={row.numberOfLines}
+                    maxLength={row.maxLength}
+                    textAlignVertical={isBio ? 'top' : 'center'}
+                    className={`mt-3 border border-black-200 rounded-xl bg-black-200 text-white px-3 text-sm ${isBio ? 'py-2 min-h-[92px]' : 'py-3'}`}
+                  />
 
+                  {isBio ? (
+                    <Text className='text-[10px] text-gray-100 mt-1 text-right'>
+                      {draft.bio.length}/256
+                    </Text>
+                  ) : null}
+
+                  <View className='flex-row items-center mt-3'>
                     <Pressable
-                      className={`w-[92px] rounded-xl items-center justify-center bg-secondary ${isSubmitting ? 'opacity-60' : ''}`}
+                      className={`w-1/4 rounded-xl items-center justify-center bg-secondary py-2 ${isDisabled ? 'opacity-60' : ''}`}
                       onPress={() => handleSubmitRow(row)}
-                      disabled={isSubmitting}
+                      disabled={isDisabled}
                     >
                       {isSubmitting ? (
                         <ActivityIndicator size='small' color='#FFFFFF' />
@@ -222,6 +244,16 @@ const ProfileEditModal = ({
                           Submit
                         </Text>
                       )}
+                    </Pressable>
+
+                    <Pressable
+                      className={`w-1/4 rounded-xl items-center justify-center py-2 ml-3 border border-red-500 ${isDisabled ? 'opacity-60' : ''}`}
+                      onPress={() => handleDeleteRow(row)}
+                      disabled={isDisabled}
+                    >
+                      <Text className='text-red-400 font-psemibold text-sm'>
+                        Delete
+                      </Text>
                     </Pressable>
                   </View>
                 </View>
