@@ -11,8 +11,11 @@ const GlobalProvider = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
+    let isCancelled = false
+
     getCurrentUser()
       .then((res) => {
+        if (isCancelled) return
         if (res) {
           setIsLoggedIn(true)
           setUser(res)
@@ -22,11 +25,17 @@ const GlobalProvider = ({ children }) => {
         }
       })
       .catch((error) => {
+        if (isCancelled) return
         console.log(error)
       })
       .finally(() => {
+        if (isCancelled) return
         setIsLoading(false)
       })
+
+    return () => {
+      isCancelled = true
+    }
   }, [])
 
   return (

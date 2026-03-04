@@ -4,9 +4,9 @@ import { StatusBar } from 'expo-status-bar'
 import { useGlobalContext } from '../../context/GlobalProvider'
 
 const AuthLayout = () => {
-  const { loading, isLoggedIn } = useGlobalContext()
+  const { isLoading, isLoggedIn } = useGlobalContext()
 
-  if (!loading && isLoggedIn) return <Redirect href='/home' />
+  if (!isLoading && isLoggedIn) return <Redirect href='/home' />
 
   return (
     <>

@@ -5,11 +5,12 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import Toast from 'react-native-toast-message'
 
 import { images } from '../../constants'
-import { signIn } from '../../lib/appwrite'
+import { getCurrentUser, signIn } from '../../lib/appwrite'
 import { useGlobalContext } from '../../context/GlobalProvider'
 import FormField from '../../components/FormField'
 import CustomButton from '../../components/CustomButton'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view'
+import useNetworkStatus from '../../hooks/useNetworkStatus'
 
 const SignIn = () => {
   const router = useRouter()
@@ -22,8 +23,19 @@ const SignIn = () => {
     email: '',
     password: ''
   })
+  const { isOnline, isCheckingConnection } = useNetworkStatus()
+  const isOffline = !isCheckingConnection && !isOnline
 
   const submit = async () => {
+    if (isOffline) {
+      Toast.show({
+        type: 'info',
+        text1: 'Offline',
+        text2: 'No internet connection. Please reconnect before signing in.'
+      })
+      return
+    }
+
     if (form.email === '' || form.password === '') {
       Toast.show({
         type: 'info',
@@ -41,8 +53,9 @@ const SignIn = () => {
     }
     setIsSubmitting(true)
     try {
-      const result = await signIn(form.email, form.password)
-      setUser(result)
+      await signIn(form.email, form.password)
+      const user = await getCurrentUser()
+      setUser(user)
       setIsLoggedIn(true)
       router.replace('/home')
     } catch (error) {
@@ -73,6 +86,15 @@ const SignIn = () => {
             <Text className='text-2xl text-white font-semibold mt-10 font-psemibold'>
               Log in to Aora
             </Text>
+
+            {isOffline ? (
+              <View className='mt-4 bg-red-500/10 border border-red-500 rounded-xl px-3 py-3'>
+                <Text className='text-red-200 text-xs font-psemibold'>
+                  You are offline. Sign in is disabled until internet
+                  reconnects.
+                </Text>
+              </View>
+            ) : null}
             <FormField
               ref={emailRef}
               title='Email'
