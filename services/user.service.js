@@ -124,8 +124,7 @@ export const getCurrentUser = async (options = {}) => {
         Query.equal('accountId', currentAccount.$id),
         Query.select([
           '*',
-          'userRole.*',
-          'userRole.role.*',
+          'userRole.$createdAt',
           'userRole.role.name',
           'userRole.role.description'
         ]),
@@ -133,16 +132,27 @@ export const getCurrentUser = async (options = {}) => {
       ]
     })
     const currentUser = users.rows[0]
-    const roleValue = currentUser?.userRole?.role
-    const roleName = roleValue?.name ?? 'CUSTOMER'
-    const description =
-      roleName === 'CUSTOMER' ? '' : (roleValue?.description ?? '')
-
     const profile = {
-      ...currentUser,
+      $id: currentUser.$id,
+      accountId: currentUser.accountId,
+      username: currentUser.username,
+      avatar: currentUser.avatar,
+      bio: currentUser.bio,
+      phone: currentUser.phone,
+      dateOfBirth: currentUser.dateOfBirth,
+      sex: currentUser.sex,
+      gameAccountID: currentUser.gameAccountID,
+      totalPosts: currentUser.totalPosts,
+      publishedPostsQty: currentUser.publishedPostsQty,
+      publishedUpVoteQty: currentUser.publishedUpVoteQty,
+      publishedDownVoteQty: currentUser.publishedDownVoteQty,
       role: {
-        roleName,
-        description
+        joinedAt: currentUser.userRole?.$createdAt,
+        roleName: currentUser.userRole?.role.name ?? 'CUSTOMER',
+        description:
+          currentUser.userRole?.role.name === 'CUSTOMER'
+            ? ''
+            : (currentUser.userRole.role.description ?? '')
       }
     }
     if (logAction) {
@@ -256,7 +266,8 @@ const updatableProfileFields = [
   'phone',
   'dateOfBirth',
   'sex',
-  'gameAccountID'
+  'gameAccountID',
+  'bio'
 ]
 
 const pickProfilePatch = (source = {}) => {
@@ -277,6 +288,7 @@ export const updateProfile = async ({
   dateOfBirth,
   sex,
   gameAccountID,
+  bio,
   password
 } = {}) => {
   let uploadedAvatarFileId = null
@@ -298,6 +310,9 @@ export const updateProfile = async ({
     }
     if (gameAccountID !== undefined && gameAccountID !== null) {
       payload.gameAccountID = String(gameAccountID)
+    }
+    if (bio !== undefined && bio !== null) {
+      payload.bio = String(bio)
     }
     if (password !== undefined && password !== null) {
       payload.password = String(password)

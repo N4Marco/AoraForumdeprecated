@@ -13,7 +13,7 @@ const GlobalProvider = ({ children }) => {
   useEffect(() => {
     let isCancelled = false
 
-    getCurrentUser({ logAction: false })
+    getCurrentUser()
       .then((res) => {
         if (isCancelled) return
         if (res) {
@@ -37,30 +37,6 @@ const GlobalProvider = ({ children }) => {
       isCancelled = true
     }
   }, [])
-
-  useEffect(() => {
-    if (isLoading || !isLoggedIn || user) return
-    let isCancelled = false
-
-    getCurrentUser({ logAction: false })
-      .then((res) => {
-        if (isCancelled) return
-        if (res) {
-          setUser(res)
-          return
-        }
-        setUser(null)
-        setIsLoggedIn(false)
-      })
-      .catch((error) => {
-        if (isCancelled) return
-        console.log(error)
-      })
-
-    return () => {
-      isCancelled = true
-    }
-  }, [isLoading, isLoggedIn, user])
 
   return (
     <GlobalContext.Provider

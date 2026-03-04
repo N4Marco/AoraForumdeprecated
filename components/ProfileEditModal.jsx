@@ -16,6 +16,7 @@ const createDraftState = () => ({
   dateOfBirth: '',
   sex: '',
   gameAccountID: '',
+  bio: '',
   password: ''
 })
 
@@ -75,6 +76,17 @@ const ProfileEditModal = ({
       secureTextEntry: false
     },
     {
+      key: 'bio',
+      label: 'Bio',
+      currentValue: user?.bio,
+      keyboardType: 'default',
+      autoCapitalize: 'sentences',
+      secureTextEntry: false,
+      multiline: true,
+      maxLength: 256,
+      numberOfLines: 4
+    },
+    {
       key: 'password',
       label: 'Password',
       currentValue: '',
@@ -85,7 +97,9 @@ const ProfileEditModal = ({
   ]
 
   const handleSubmitRow = async (row) => {
-    const nextValue = draft[row.key].trim()
+    const rawValue =
+      row.key === 'bio' ? draft[row.key].slice(0, 256) : draft[row.key]
+    const nextValue = rawValue.trim()
     if (!nextValue) {
       Toast.show({
         type: 'info',
@@ -134,6 +148,7 @@ const ProfileEditModal = ({
             {rows.map((row) => {
               const isPassword = row.key === 'password'
               const isSubmitting = submittingField === row.key
+              const isBio = row.key === 'bio'
 
               return (
                 <View
@@ -152,10 +167,13 @@ const ProfileEditModal = ({
                           </Text>
                           <TextInput
                             editable={false}
-                            value={row.currentValue}
+                            value={row.currentValue ?? ''}
                             placeholder='-'
                             placeholderTextColor='#7B7B8B'
-                            className='border border-black-200 rounded-xl bg-black-200 text-gray-100 px-3 py-3 text-sm'
+                            multiline={isBio}
+                            numberOfLines={isBio ? 3 : undefined}
+                            textAlignVertical={isBio ? 'top' : 'center'}
+                            className={`border border-black-200 rounded-xl bg-black-200 text-gray-100 px-3 text-sm ${isBio ? 'py-2 min-h-[92px]' : 'py-3'}`}
                           />
                         </>
                       ) : null}
@@ -170,7 +188,7 @@ const ProfileEditModal = ({
                         onChangeText={(value) =>
                           setDraft((current) => ({
                             ...current,
-                            [row.key]: value
+                            [row.key]: isBio ? value.slice(0, 256) : value
                           }))
                         }
                         placeholder={`New ${row.label.toLowerCase()}`}
@@ -179,8 +197,17 @@ const ProfileEditModal = ({
                         keyboardType={row.keyboardType}
                         autoCapitalize={row.autoCapitalize}
                         autoCorrect={false}
-                        className='border border-black-200 rounded-xl bg-black-200 text-white px-3 py-3 text-sm'
+                        multiline={Boolean(row.multiline)}
+                        numberOfLines={row.numberOfLines}
+                        maxLength={row.maxLength}
+                        textAlignVertical={isBio ? 'top' : 'center'}
+                        className={`border border-black-200 rounded-xl bg-black-200 text-white px-3 text-sm ${isBio ? 'py-2 min-h-[92px]' : 'py-3'}`}
                       />
+                      {isBio ? (
+                        <Text className='text-[10px] text-gray-100 mt-1 text-right'>
+                          {draft.bio.length}/256
+                        </Text>
+                      ) : null}
                     </View>
 
                     <Pressable

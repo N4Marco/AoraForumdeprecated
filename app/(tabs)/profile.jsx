@@ -1,5 +1,6 @@
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Image,
   Modal,
@@ -32,7 +33,7 @@ import {
 import useAppwrite from '../../lib/useAppwrite'
 import { useGlobalContext } from '../../context/GlobalProvider'
 import Toast from 'react-native-toast-message'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { setStringAsync } from 'expo-clipboard'
 
 const isHttpUrl = (value = '') => /^https?:\/\/\S+$/i.test(value.trim())
@@ -40,11 +41,16 @@ const isHttpUrl = (value = '') => /^https?:\/\/\S+$/i.test(value.trim())
 const Profile = () => {
   const router = useRouter()
   const { user, setUser, setIsLoggedIn } = useGlobalContext()
-  const { data: posts, refetch } = useAppwrite(() =>
-    user?.$id ? getPostsInProfile(user.$id) : Promise.resolve([])
+  const { data: posts, refetch: refetchPosts } = useAppwrite(
+    () => (user?.$id ? getPostsInProfile(user.$id) : Promise.resolve([])),
+    {
+      autoFetch: Boolean(user?.$id),
+      deps: [user?.$id]
+    }
   )
 
-  const [refreshing, setRefreshing] = useState(false)
+  const [isRefreshingProfile, setIsRefreshingProfile] = useState(false)
+  const [isRefreshingPosts, setIsRefreshingPosts] = useState(false)
   const [avatarModalVisible, setAvatarModalVisible] = useState(false)
   const [avatarViewerVisible, setAvatarViewerVisible] = useState(false)
   const [avatarUrlModalVisible, setAvatarUrlModalVisible] = useState(false)
@@ -52,6 +58,59 @@ const Profile = () => {
   const [isAvatarUpdating, setIsAvatarUpdating] = useState(false)
   const [isEditProfileVisible, setIsEditProfileVisible] = useState(false)
   const [submittingProfileField, setSubmittingProfileField] = useState(null)
+  const [isShowingRoleTag, setIsShowingRoleTag] = useState(true)
+  const roleInfoOpacity = useRef(new Animated.Value(1)).current
+  const roleInfoTranslateY = useRef(new Animated.Value(0)).current
+  const isRoleInfoAnimatingRef = useRef(false)
+  const hasBio = user?.bio
+
+  const handleToggleRoleInfo = () => {
+    if (user.role.roleName === 'CUSTOMER' || isRoleInfoAnimatingRef.current) {
+      return
+    }
+
+    const nextIsShowingRoleTag = !isShowingRoleTag
+    const exitOffset = isShowingRoleTag ? -10 : 10
+    const entryOffset = nextIsShowingRoleTag ? -10 : 10
+
+    isRoleInfoAnimatingRef.current = true
+    Animated.parallel([
+      Animated.timing(roleInfoOpacity, {
+        toValue: 0,
+        duration: 120,
+        useNativeDriver: true
+      }),
+      Animated.timing(roleInfoTranslateY, {
+        toValue: exitOffset,
+        duration: 120,
+        useNativeDriver: true
+      })
+    ]).start(() => {
+      setIsShowingRoleTag(nextIsShowingRoleTag)
+      roleInfoTranslateY.setValue(entryOffset)
+      Animated.parallel([
+        Animated.timing(roleInfoOpacity, {
+          toValue: 1,
+          duration: 180,
+          useNativeDriver: true
+        }),
+        Animated.timing(roleInfoTranslateY, {
+          toValue: 0,
+          duration: 180,
+          useNativeDriver: true
+        })
+      ]).start(() => {
+        isRoleInfoAnimatingRef.current = false
+      })
+    })
+  }
+
+  useEffect(() => {
+    setIsShowingRoleTag(true)
+    roleInfoOpacity.setValue(1)
+    roleInfoTranslateY.setValue(0)
+    isRoleInfoAnimatingRef.current = false
+  }, [roleInfoOpacity, roleInfoTranslateY])
 
   if (!user) {
     return (
@@ -68,7 +127,6 @@ const Profile = () => {
     )
   }
 
-  const shouldShowRole = user?.role?.roleName !== 'CUSTOMER'
   const userDetails = [
     {
       key: 'date-of-birth',
@@ -118,8 +176,10 @@ const Profile = () => {
       if (latestUser) {
         setUser(latestUser)
       }
+      return latestUser
     } catch {
       // no-op: profile refresh can fail silently and recover on next screen refresh
+      return null
     }
   }
 
@@ -288,12 +348,20 @@ const Profile = () => {
     })
   }
 
-  const onRefresh = async () => {
-    setRefreshing(true)
-    await reloadCurrentUser()
-    await refetch()
-    setRefreshing(false)
+  const onRefresh = () => {
+    setIsRefreshingProfile(true)
+    setIsRefreshingPosts(true)
+
+    reloadCurrentUser().finally(() => {
+      setIsRefreshingProfile(false)
+    })
+
+    refetchPosts().finally(() => {
+      setIsRefreshingPosts(false)
+    })
   }
+
+  const refreshing = isRefreshingProfile || isRefreshingPosts
 
   const logout = async () => {
     await signOut()
@@ -318,16 +386,52 @@ const Profile = () => {
           keyExtractor={(item) => item.$id}
           renderItem={({ item }) => <PostCard post={item} />}
           ListHeaderComponent={() => (
-            <View className='w-full mt-6 mb-2 px-4'>
-              <View className='w-full flex-row justify-between items-center mb-10 px-5'>
+            <View className='w-full my-6 px-4'>
+              <View className='w-full flex-row items-center mb-8'>
                 <TouchableOpacity
-                  className='mr-4'
+                  className='w-10 h-10 items-center justify-center'
                   activeOpacity={0.7}
                   onPress={() => setIsEditProfileVisible(true)}
                 >
                   <Feather name='edit-2' size={20} color='#CDCDE0' />
                 </TouchableOpacity>
-                <TouchableOpacity activeOpacity={0.7} onPress={logout}>
+
+                {user.role.roleName !== 'CUSTOMER' ? (
+                  <Pressable
+                    onPress={handleToggleRoleInfo}
+                    className='flex-1 mx-3 bg-black-100 border border-black-200 rounded-xl px-3 py-2 min-h-[44px] justify-center'
+                  >
+                    <Animated.View
+                      style={{
+                        opacity: roleInfoOpacity,
+                        transform: [{ translateY: roleInfoTranslateY }]
+                      }}
+                    >
+                      {isShowingRoleTag ? (
+                        <View className='self-center bg-black-200 border border-secondary rounded-full px-3 py-1'>
+                          <Text className='text-xs text-secondary font-psemibold'>
+                            {user.role.roleName}
+                          </Text>
+                        </View>
+                      ) : (
+                        <Text
+                          className='text-xs text-gray-100 text-center'
+                          numberOfLines={2}
+                        >
+                          {user.role.description}
+                        </Text>
+                      )}
+                    </Animated.View>
+                  </Pressable>
+                ) : (
+                  <View className='flex-1 mx-3' />
+                )}
+
+                <TouchableOpacity
+                  className='w-10 h-10 items-center justify-center'
+                  activeOpacity={0.7}
+                  onPress={logout}
+                >
                   <Image
                     source={icons.logout}
                     resizeMode='contain'
@@ -361,20 +465,7 @@ const Profile = () => {
                   <Text className='text-white font-psemibold text-lg'>
                     {user.username}
                   </Text>
-                  {shouldShowRole ? (
-                    <View className='mt-2'>
-                      <View className='bg-black-200 border border-secondary rounded-full px-3 py-1 self-start'>
-                        <Text className='text-xs text-secondary font-psemibold'>
-                          {user.role.roleName}
-                        </Text>
-                      </View>
-                      {user.role.description ? (
-                        <Text className='text-xs text-gray-100 mt-2'>
-                          {user.role.description}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ) : null}
+
                   <View className='mt-2'>
                     {userDetails.map((detail) => (
                       <View key={detail.key}>
@@ -458,6 +549,41 @@ const Profile = () => {
                   </View>
                 </View>
               </View>
+
+              {/* {(user.bio || user.medals) && ( */}
+              <View className='w-full mt-4 bg-black-100 border border-black-200 rounded-2xl p-4'>
+                {/* <View className='flex-row items-center justify-between'>
+                  <Text className='text-white font-psemibold text-sm'>
+                    Medal
+                  </Text>
+                  <View className='bg-black-200 border border-secondary rounded-full px-3 py-1'>
+                    <Text className='text-xs text-secondary font-psemibold'>
+                      Coming soon
+                    </Text>
+                  </View>
+                </View>
+                <Text className='text-[11px] text-gray-100 mt-2'>
+                  This feature is under development.
+                </Text> */}
+
+                {/* {user.bio && ( */}
+                <View className='border-black-200 items-center'>
+                  <Text
+                    className={
+                      hasBio
+                        ? 'text-xs text-gray-100 text-center'
+                        : 'text-xs text-gray-100/60 text-center'
+                    }
+                    numberOfLines={4}
+                  >
+                    {hasBio
+                      ? user.bio
+                      : 'No bio yet. Tap the edit button to add one.'}
+                  </Text>
+                </View>
+                {/* )} */}
+              </View>
+              {/* )} */}
 
               <View className='w-full mt-5 flex-row'>
                 {userStats.map((stat, index) => (
