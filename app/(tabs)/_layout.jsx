@@ -20,11 +20,9 @@ const TabIcon = ({ icon, color, name, focused, size }) => {
 }
 
 const TabsLayout = () => {
-  const { user } = useGlobalContext()
-  const roleName = String(user?.role ?? '')
-    .trim()
-    .toUpperCase()
-  const canModerate = roleName === 'MODERATOR' || roleName === 'SUPERADMIN'
+  const { serverUser } = useGlobalContext()
+  const roleName = serverUser?.role?.roleName
+  const canModerate = roleName === 'MODERATOR'
 
   return (
     <Tabs
@@ -63,7 +61,7 @@ const TabsLayout = () => {
         options={{
           title: 'Moderate',
           headerShown: false,
-          href: canModerate ? undefined : null,
+          href: canModerate ? '/moderate' : null,
           tabBarIcon: ({ color, focused, size }) => (
             <TabIcon
               icon={'shield-checkmark'}

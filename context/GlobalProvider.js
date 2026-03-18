@@ -7,7 +7,7 @@ export const useGlobalContext = () => useContext(GlobalContext)
 
 const GlobalProvider = ({ children }) => {
   const [isLoggedIn, setIsLoggedIn] = useState(false)
-  const [user, setUser] = useState(null)
+  const [serverUser, setServerUser] = useState(null)
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
@@ -18,10 +18,10 @@ const GlobalProvider = ({ children }) => {
         if (isCancelled) return
         if (res) {
           setIsLoggedIn(true)
-          setUser(res)
+          setServerUser(res)
         } else {
           setIsLoggedIn(false)
-          setUser(null)
+          setServerUser(null)
         }
       })
       .catch((error) => {
@@ -43,8 +43,8 @@ const GlobalProvider = ({ children }) => {
       value={{
         isLoggedIn,
         setIsLoggedIn,
-        user,
-        setUser,
+        serverUser,
+        setServerUser,
         isLoading
       }}
     >

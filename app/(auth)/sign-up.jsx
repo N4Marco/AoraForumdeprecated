@@ -7,7 +7,7 @@ import Toast from 'react-native-toast-message'
 import { images } from '../../constants'
 import FormField from '../../components/FormField'
 import CustomButton from '../../components/CustomButton'
-import { signUp } from '../../lib/appwrite'
+import { getCurrentUser, signUp } from '../../lib/appwrite'
 import { useGlobalContext } from '../../context/GlobalProvider'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view'
 
@@ -17,9 +17,9 @@ const SignUp = () => {
   const emailRef = useRef(null)
   const passwordRef = useRef(null)
 
-  const { setUser, setIsLoggedIn } = useGlobalContext()
+  const { setServerUser, setIsLoggedIn } = useGlobalContext()
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [form, setForm] = useState({
+  const [form, setform] = useState({
     username: '',
     email: '',
     password: ''
@@ -45,9 +45,10 @@ const SignUp = () => {
     }
     setIsSubmitting(true)
     try {
-      const result = await signUp(form.email, form.password, form.username)
-      setUser(result)
-      setIsLoggedIn(true)
+      await signUp(form.email, form.password, form.username)
+      const currentUser = await getCurrentUser()
+      setServerUser(currentUser)
+      setIsLoggedIn(Boolean(currentUser))
       router.replace('/home')
     } catch (error) {
       Toast.show({
@@ -83,7 +84,7 @@ const SignUp = () => {
               otherStyles='mt-7'
               returnKeyType='next'
               onChangeText={(e) => {
-                setForm((prev) => ({ ...prev, username: e }))
+                setform((prev) => ({ ...prev, username: e }))
               }}
               autoCapitalize='none'
               autoCorrect={false}
@@ -98,7 +99,7 @@ const SignUp = () => {
               keyboardType='email-address'
               returnKeyType='next'
               onChangeText={(e) => {
-                setForm((prev) => ({ ...prev, email: e }))
+                setform((prev) => ({ ...prev, email: e }))
               }}
               autoCapitalize='none'
               autoCorrect={false}
@@ -113,7 +114,7 @@ const SignUp = () => {
               value={form.password}
               otherStyles='mt-7'
               onChangeText={(e) => {
-                setForm((prev) => ({ ...prev, password: e }))
+                setform((prev) => ({ ...prev, password: e }))
               }}
               autoCapitalize='none'
               autoCorrect={false}

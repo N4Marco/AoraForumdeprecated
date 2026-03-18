@@ -28,8 +28,7 @@ export default function App() {
         }
 
         setIsFirstLaunch(false)
-      } catch (error) {
-        console.log('Failed to check first launch flag:', error)
+      } catch {
         if (isMounted) setIsFirstLaunch(false)
       }
     }
@@ -41,7 +40,19 @@ export default function App() {
     }
   }, [])
 
-  if (isFirstLaunch === null || (!isFirstLaunch && isLoading)) return null
+  if (isFirstLaunch === null || (!isFirstLaunch && isLoading)) {
+    return (
+      <SafeAreaProvider>
+        <SafeAreaView className='bg-primary h-full px-4 pt-8'>
+          <View className='h-10 rounded-xl bg-black-200 mb-4' />
+          <View className='h-52 rounded-3xl bg-black-200 mb-4' />
+          <View className='h-6 rounded-lg bg-black-200 mb-2' />
+          <View className='h-6 rounded-lg bg-black-200 mb-4 w-4/5' />
+          <View className='h-12 rounded-2xl bg-black-200' />
+        </SafeAreaView>
+      </SafeAreaProvider>
+    )
+  }
 
   if (!isFirstLaunch) {
     return <Redirect href={isLoggedIn ? '/home' : '/sign-in'} />
@@ -97,12 +108,3 @@ export default function App() {
     </SafeAreaProvider>
   )
 }
-
-// rnfes: react native funtional expert component with styles
-// jsx - javascript xml:JSX is a preprocessor step that adds XML syntax to JavaScript, you can definitely use React without JSX but JSX makes React a lot more elegant
-
-// Set-ExecutionPolicy RemoteSigned
-// Set-ExecutionPolicy Restricted
-// Set-ExecutionPolicy RemoteSigned -Scope CurrentUser - X
-// eas update:configure
-// npm install expo@latest

@@ -17,7 +17,8 @@ module.exports = defineConfig([
           singleQuote: true,
           jsxSingleQuote: true, // Bắt buộc dùng nháy đơn trong cả JSX (thuộc tính của thẻ)
           semi: false, // Không dùng ;
-          trailingComma: 'none' // không thêm , ở cuối phần tử trong danh sách
+          trailingComma: 'none', // không thêm , ở cuối phần tử trong danh sách
+          endOfLine: 'auto' // tự động xử lý kết thúc dòng theo hệ điều hành (Windows, Unix, etc.)
         }
       ]
     }
