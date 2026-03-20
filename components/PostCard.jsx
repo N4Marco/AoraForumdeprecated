@@ -1,4 +1,5 @@
 import {
+  Animated,
   Image,
   Modal,
   Pressable,
@@ -6,7 +7,7 @@ import {
   TouchableOpacity,
   View
 } from 'react-native'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { VideoView, useVideoPlayer } from 'expo-video'
 import Ionicons from '@expo/vector-icons/Ionicons'
 
@@ -14,10 +15,10 @@ import { icons } from '../constants'
 import { getContentRawBlocks } from '../lib/contentRaw'
 import { formatDate } from '../utils/datetime'
 import useBottomSheetMotion from '../hooks/useBottomSheetMotion'
-import AnimatedBottomSheetModal from './AnimatedBottomSheetModal'
 
 const TEXT_BLOCK_TYPES = new Set(['paragraph'])
 const MEDIA_BLOCK_TYPES = new Set(['image', 'video'])
+const VOTE_BUTTON_COOLDOWN_MS = 400
 
 const getTextFromBlock = (block = {}) => {
   if (!TEXT_BLOCK_TYPES.has(block?.type)) return ''
@@ -160,6 +161,7 @@ const PostCard = ({
   showOptions = false,
   onDeletePost,
   isDeleting = false,
+  isDeleteDisabled = false,
   onVotePost,
   isVoting = false
 }) => {
@@ -176,6 +178,9 @@ const PostCard = ({
   const postStatus = post?.status
   const userVote = post?.userVote ?? null
   const [isDeleteConfirmVisible, setIsDeleteConfirmVisible] = useState(false)
+  const [isVoteCoolingDown, setIsVoteCoolingDown] = useState(false)
+  const voteCooldownRef = useRef(false)
+  const voteCooldownTimeoutRef = useRef(null)
   const {
     mounted: isActionSheetMounted,
     translateY: actionSheetTranslateY,
@@ -185,6 +190,16 @@ const PostCard = ({
   } = useBottomSheetMotion()
 
   const renderableBlocks = useMemo(() => buildRenderableBlocks(post), [post])
+  const isVoteDisabled = isVoting || isVoteCoolingDown
+
+  useEffect(() => {
+    return () => {
+      if (voteCooldownTimeoutRef.current) {
+        clearTimeout(voteCooldownTimeoutRef.current)
+      }
+      voteCooldownRef.current = false
+    }
+  }, [])
 
   const closeAllDeleteModals = () => {
     setIsDeleteConfirmVisible(false)
@@ -198,9 +213,32 @@ const PostCard = ({
     }
   }
 
-  const handleVote = async (action) => {
-    if (!post?.$id || isVoting || typeof onVotePost !== 'function') return
+  const startVoteCooldown = () => {
+    if (voteCooldownTimeoutRef.current) {
+      clearTimeout(voteCooldownTimeoutRef.current)
+    }
 
+    voteCooldownRef.current = true
+    setIsVoteCoolingDown(true)
+
+    voteCooldownTimeoutRef.current = setTimeout(() => {
+      voteCooldownTimeoutRef.current = null
+      voteCooldownRef.current = false
+      setIsVoteCoolingDown(false)
+    }, VOTE_BUTTON_COOLDOWN_MS)
+  }
+
+  const handleVote = async (action) => {
+    if (
+      !post?.$id ||
+      voteCooldownRef.current ||
+      isVoting ||
+      typeof onVotePost !== 'function'
+    ) {
+      return
+    }
+
+    startVoteCooldown()
     await onVotePost(post.$id, action)
   }
 
@@ -258,7 +296,7 @@ const PostCard = ({
                 className='w-8 h-8 items-center justify-center ml-2'
                 activeOpacity={0.7}
                 onPress={openActionSheet}
-                disabled={isDeleting}
+                disabled={isDeleting || isDeleteDisabled}
               >
                 <Ionicons
                   name='ellipsis-horizontal'
@@ -302,7 +340,7 @@ const PostCard = ({
         <View className='flex-row items-center justify-between mt-4 pt-3 border-t border-black-200'>
           <TouchableOpacity
             className={`flex-row items-center rounded-lg px-3 py-2 border ${
-              isVoting
+              isVoteDisabled
                 ? 'opacity-50 border-black-200'
                 : userVote === 'upVote'
                   ? 'border-green-500'
@@ -310,17 +348,19 @@ const PostCard = ({
             }`}
             activeOpacity={0.7}
             onPress={() => handleVote('upVote')}
-            disabled={isVoting || typeof onVotePost !== 'function'}
+            disabled={isVoteDisabled || typeof onVotePost !== 'function'}
           >
             <Ionicons
               name='arrow-up'
               size={14}
-              color={userVote === 'upVote' && !isVoting ? '#4ADE80' : '#7B7B8B'}
+              color={
+                userVote === 'upVote' && !isVoteDisabled ? '#4ADE80' : '#7B7B8B'
+              }
             />
             <Text className='text-xs text-gray-100 font-pregular ml-2'>
               <Text
                 className={`font-psemibold ${
-                  userVote === 'upVote' && !isVoting
+                  userVote === 'upVote' && !isVoteDisabled
                     ? 'text-green-400'
                     : 'text-white'
                 }`}
@@ -333,7 +373,7 @@ const PostCard = ({
 
           <TouchableOpacity
             className={`flex-row items-center rounded-lg px-3 py-2 border ${
-              isVoting
+              isVoteDisabled
                 ? 'opacity-50 border-black-200'
                 : userVote === 'downVote'
                   ? 'border-red-400'
@@ -341,19 +381,21 @@ const PostCard = ({
             }`}
             activeOpacity={0.7}
             onPress={() => handleVote('downVote')}
-            disabled={isVoting || typeof onVotePost !== 'function'}
+            disabled={isVoteDisabled || typeof onVotePost !== 'function'}
           >
             <Ionicons
               name='arrow-down'
               size={14}
               color={
-                userVote === 'downVote' && !isVoting ? '#F87171' : '#7B7B8B'
+                userVote === 'downVote' && !isVoteDisabled
+                  ? '#F87171'
+                  : '#7B7B8B'
               }
             />
             <Text className='text-xs text-gray-100 font-pregular ml-2'>
               <Text
                 className={`font-psemibold ${
-                  userVote === 'downVote' && !isVoting
+                  userVote === 'downVote' && !isVoteDisabled
                     ? 'text-red-400'
                     : 'text-white'
                 }`}
@@ -366,34 +408,52 @@ const PostCard = ({
         </View>
       </View>
 
-      <AnimatedBottomSheetModal
+      <Modal
         visible={isActionSheetMounted}
+        transparent
+        animationType='none'
         onRequestClose={() => closeActionSheet()}
-        onBackdropPress={() => closeActionSheet()}
-        backdropOpacity={actionSheetBackdropOpacity}
-        sheetTranslateY={actionSheetTranslateY}
-        contentClassName='bg-primary rounded-t-3xl px-4 pt-5 pb-8 border-t border-black-200'
       >
-        <View className='items-center mb-4'>
-          <View className='w-10 h-1.5 rounded-full bg-black-200' />
-        </View>
+        <View className='flex-1 justify-end'>
+          <Pressable
+            className='absolute inset-0'
+            onPress={() => closeActionSheet()}
+          >
+            <Animated.View
+              style={{
+                flex: 1,
+                backgroundColor: '#000000',
+                opacity: actionSheetBackdropOpacity
+              }}
+            />
+          </Pressable>
 
-        <TouchableOpacity
-          className='w-full flex-row items-center bg-black-100 border border-black-200 rounded-xl px-4 py-4'
-          activeOpacity={0.7}
-          onPress={() => {
-            closeActionSheet(() => {
-              setIsDeleteConfirmVisible(true)
-            })
-          }}
-          disabled={isDeleting}
-        >
-          <Ionicons name='trash-outline' size={18} color='#FF7B7B' />
-          <Text className='text-[#FF7B7B] font-psemibold text-base ml-3'>
-            Xóa bài viết
-          </Text>
-        </TouchableOpacity>
-      </AnimatedBottomSheetModal>
+          <Animated.View
+            className='bg-primary rounded-t-3xl px-4 pt-5 pb-8 border-t border-black-200'
+            style={{ transform: [{ translateY: actionSheetTranslateY }] }}
+          >
+            <View className='items-center mb-4'>
+              <View className='w-10 h-1.5 rounded-full bg-black-200' />
+            </View>
+
+            <TouchableOpacity
+              className='w-full flex-row items-center bg-black-100 border border-black-200 rounded-xl px-4 py-4'
+              activeOpacity={0.7}
+              onPress={() => {
+                closeActionSheet(() => {
+                  setIsDeleteConfirmVisible(true)
+                })
+              }}
+              disabled={isDeleting || isDeleteDisabled}
+            >
+              <Ionicons name='trash-outline' size={18} color='#FF7B7B' />
+              <Text className='text-[#FF7B7B] font-psemibold text-base ml-3'>
+                Xóa bài viết
+              </Text>
+            </TouchableOpacity>
+          </Animated.View>
+        </View>
+      </Modal>
 
       <Modal
         visible={isDeleteConfirmVisible}
@@ -419,7 +479,7 @@ const PostCard = ({
                 className='flex-1 min-h-[50px] rounded-xl border border-black-200 items-center justify-center mr-2'
                 activeOpacity={0.7}
                 onPress={closeAllDeleteModals}
-                disabled={isDeleting}
+                disabled={isDeleting || isDeleteDisabled}
               >
                 <Text className='text-gray-100 font-pmedium'>Hủy</Text>
               </TouchableOpacity>
@@ -427,7 +487,7 @@ const PostCard = ({
                 className={`flex-1 min-h-[50px] rounded-xl items-center justify-center ml-2 ${isDeleting ? 'bg-red-400/70' : 'bg-red-500'}`}
                 activeOpacity={0.7}
                 onPress={handleConfirmDelete}
-                disabled={isDeleting}
+                disabled={isDeleting || isDeleteDisabled}
               >
                 <Text className='text-white font-psemibold'>
                   {isDeleting ? 'Đang xóa...' : 'Xóa'}

@@ -280,7 +280,7 @@ export const votePost = async ({ postId, action }) => {
       action
     })
 
-    return payload.message
+    return payload.post
   } catch (error) {
     logAppwriteCall('posts.votePost', {
       error: error.message

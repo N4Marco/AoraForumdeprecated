@@ -23,7 +23,7 @@ const Search = () => {
     autoFetch: Boolean(query),
     deps: [query]
   })
-  const { localPosts, votingPostId, handleVotePost } = usePostVote(serverPosts)
+  const { localPosts, handleVotePost } = usePostVote(serverPosts)
 
   useEffect(() => {
     if (!searchError?.message) return
@@ -41,11 +41,7 @@ const Search = () => {
         data={localPosts}
         keyExtractor={(item) => item.$id}
         renderItem={({ item }) => (
-          <PostCard
-            post={item}
-            onVotePost={handleVotePost}
-            isVoting={votingPostId === item.$id}
-          />
+          <PostCard post={item} onVotePost={handleVotePost} />
         )}
         ListHeaderComponent={() => (
           <View className='flex my-6 px-4 space-y-6'>

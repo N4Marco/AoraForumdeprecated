@@ -4,43 +4,43 @@ import { Redirect, router } from 'expo-router'
 
 import { images } from '../constants'
 import CustomButton from '../components/CustomButton'
-import { useGlobalContext } from '../context/GlobalProvider'
+import { useGlobalContext } from '../hooks/GlobalProvider'
 import { useEffect, useState } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
 export default function App() {
-  const { isLoading, isLoggedIn } = useGlobalContext()
+  const { isLoading: isAuthLoading, isLoggedIn } = useGlobalContext()
   const [isFirstLaunch, setIsFirstLaunch] = useState(null)
 
   useEffect(() => {
-    let isMounted = true
+    let isCancelled = false
 
     const checkFirstLaunch = async () => {
       try {
         const value = await AsyncStorage.getItem('hasLaunchedBefore')
 
-        if (!isMounted) return
+        if (isCancelled) return
 
         if (value === null) {
           await AsyncStorage.setItem('hasLaunchedBefore', 'true')
-          if (isMounted) setIsFirstLaunch(true)
+          if (!isCancelled) setIsFirstLaunch(true)
           return
         }
 
         setIsFirstLaunch(false)
       } catch {
-        if (isMounted) setIsFirstLaunch(false)
+        if (!isCancelled) setIsFirstLaunch(false)
       }
     }
 
     checkFirstLaunch()
 
     return () => {
-      isMounted = false
+      isCancelled = true
     }
   }, [])
 
-  if (isFirstLaunch === null || (!isFirstLaunch && isLoading)) {
+  if (isFirstLaunch === null || (!isFirstLaunch && isAuthLoading)) {
     return (
       <SafeAreaProvider>
         <SafeAreaView className='bg-primary h-full px-4 pt-8'>

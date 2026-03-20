@@ -1,28 +1,24 @@
 import {
-  ActivityIndicator,
   FlatList,
   Image,
-  Modal,
   Pressable,
   RefreshControl,
   Text,
-  TextInput,
   TouchableOpacity,
   View
 } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
-import { useRouter } from 'expo-router'
-import * as ImagePicker from 'expo-image-picker'
+import { router } from 'expo-router'
 import Feather from '@expo/vector-icons/Feather'
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 
-import { icons, images } from '../../constants'
+import { icons } from '../../constants'
 
 import EmptyState from '../../components/EmptyState'
 import PostCard from '../../components/PostCard'
 import CustomButton from '../../components/CustomButton'
 import ProfileEditModal from '../../components/ProfileEditModal'
-import AnimatedBottomSheetModal from '../../components/AnimatedBottomSheetModal'
+import ProfileAvatarModal from '../../components/ProfileAvatarModal'
 import ProfileRoleInfoCard from '../../components/ProfileRoleInfoCard'
 
 import {
@@ -32,24 +28,30 @@ import {
   signOut,
   updateProfile
 } from '../../lib/appwrite'
-import { useGlobalContext } from '../../context/GlobalProvider'
+import { useGlobalContext } from '../../hooks/GlobalProvider'
 import Toast from 'react-native-toast-message'
 import { useEffect, useState } from 'react'
 import { setStringAsync } from 'expo-clipboard'
-import useBottomSheetMotion from '../../hooks/useBottomSheetMotion'
 import usePostVote from '../../hooks/usePostVote'
 import useAppwrite from '../../lib/useAppwrite'
 
-const isHttpUrl = (value = '') => /^https?:\/\/\S+$/i.test(value.trim())
+const isPublishedPost = (post = {}) => post?.status === 'PUBLISHED'
+const clampCount = (value) => Math.max(0, Number(value) || 0)
 
 const Profile = () => {
-  const router = useRouter()
   const { serverUser, setServerUser, setIsLoggedIn } = useGlobalContext()
+  const { error: profileError, refetch: refetchProfileData } = useAppwrite(
+    () => getCurrentUser(),
+    {
+      autoFetch: false,
+      initialData: null
+    }
+  )
   const {
-    serverData: serverPosts,
-    refetch: refetchPosts,
+    data: serverPosts,
     error: serverPostsError,
-    isLoading: isPostsLoading
+    isLoading: isPostsLoading,
+    refetch: refetchPosts
   } = useAppwrite(
     () =>
       serverUser?.$id ? getPostsInProfile(serverUser.$id) : Promise.resolve([]),
@@ -59,39 +61,25 @@ const Profile = () => {
     }
   )
 
-  const { localPosts, setLocalPosts, votingPostId, handleVotePost } =
+  const { localPosts, updateLocalPosts, handleVotePost } =
     usePostVote(serverPosts)
 
   const [isRefreshingProfile, setIsRefreshingProfile] = useState(false)
   const [isRefreshingPosts, setIsRefreshingPosts] = useState(false)
-  const [avatarModalVisible, setAvatarModalVisible] = useState(false)
-  const [avatarViewerVisible, setAvatarViewerVisible] = useState(false)
-  const [avatarUrlModalVisible, setAvatarUrlModalVisible] = useState(false)
-  const [localAvatarUrlInput, setLocalAvatarUrlInput] = useState('')
-  const [isAvatarUpdating, setIsAvatarUpdating] = useState(false)
   const [isEditProfileVisible, setIsEditProfileVisible] = useState(false)
   const [deletingPostId, setDeletingPostId] = useState(null)
   const [submittingProfileField, setSubmittingProfileField] = useState(null)
-  const {
-    mounted: avatarSheetMounted,
-    translateY: avatarSheetTranslateY,
-    backdropOpacity: avatarSheetBackdropOpacity,
-    open: openAvatarSheet,
-    close: closeAvatarSheetMotion
-  } = useBottomSheetMotion()
-  const {
-    mounted: avatarUrlSheetMounted,
-    translateY: avatarUrlSheetTranslateY,
-    backdropOpacity: avatarUrlSheetBackdropOpacity,
-    open: openAvatarUrlSheet,
-    close: closeAvatarUrlSheetMotion
-  } = useBottomSheetMotion()
   const hasBio = serverUser?.bio
 
   useEffect(() => {
-    refetchPosts()
-  }, [refetchPosts])
+    if (!profileError?.message) return
 
+    Toast.show({
+      type: 'error',
+      text1: 'Error',
+      text2: profileError.message
+    })
+  }, [profileError])
   useEffect(() => {
     if (!serverPostsError?.message) return
 
@@ -101,24 +89,6 @@ const Profile = () => {
       text2: serverPostsError.message
     })
   }, [serverPostsError])
-
-  useEffect(() => {
-    if (avatarModalVisible) {
-      openAvatarSheet()
-      return
-    }
-
-    closeAvatarSheetMotion()
-  }, [avatarModalVisible, closeAvatarSheetMotion, openAvatarSheet])
-
-  useEffect(() => {
-    if (avatarUrlModalVisible) {
-      openAvatarUrlSheet()
-      return
-    }
-
-    closeAvatarUrlSheetMotion()
-  }, [avatarUrlModalVisible, closeAvatarUrlSheetMotion, openAvatarUrlSheet])
 
   if (!serverUser) {
     return (
@@ -179,23 +149,6 @@ const Profile = () => {
     }
   ]
 
-  const reloadCurrentUser = async () => {
-    try {
-      const latestUser = await getCurrentUser()
-      if (latestUser) {
-        setServerUser(latestUser)
-      }
-      return latestUser
-    } catch (error) {
-      Toast.show({
-        type: 'error',
-        text1: 'Error',
-        text2: error.message
-      })
-      return null
-    }
-  }
-
   const applyProfilePatch = (profilePatch = {}) => {
     if (!profilePatch || Object.keys(profilePatch).length === 0) {
       return
@@ -210,9 +163,48 @@ const Profile = () => {
     )
   }
 
+  const applyDeletedPostStats = (post = {}) => {
+    setServerUser((current) => {
+      if (!current) return current
+
+      const nextProfile = {
+        ...current,
+        totalPosts: clampCount(current.totalPosts) - 1
+      }
+
+      if (isPublishedPost(post)) {
+        nextProfile.publishedPostsQty =
+          clampCount(current.publishedPostsQty) - 1
+        nextProfile.publishedUpVoteQty =
+          clampCount(current.publishedUpVoteQty) - clampCount(post.upVoteQty)
+        nextProfile.publishedDownVoteQty =
+          clampCount(current.publishedDownVoteQty) -
+          clampCount(post.downVoteQty)
+      }
+
+      return {
+        ...nextProfile,
+        totalPosts: clampCount(nextProfile.totalPosts),
+        publishedPostsQty: clampCount(nextProfile.publishedPostsQty),
+        publishedUpVoteQty: clampCount(nextProfile.publishedUpVoteQty),
+        publishedDownVoteQty: clampCount(nextProfile.publishedDownVoteQty)
+      }
+    })
+  }
+
+  const refetchProfile = async () => {
+    const latestUser = await refetchProfileData()
+
+    if (!latestUser) {
+      return null
+    }
+
+    setServerUser(latestUser)
+    return latestUser
+  }
+
   const handleAvatarUpdate = async ({ avatarInput, optimisticAvatar }) => {
     const previousAvatar = serverUser.avatar ?? null
-    setIsAvatarUpdating(true)
     setServerUser((current) =>
       current
         ? {
@@ -255,91 +247,7 @@ const Profile = () => {
         text2: error.message
       })
       return false
-    } finally {
-      setIsAvatarUpdating(false)
     }
-  }
-
-  const closeAvatarSheet = (onClosed) => {
-    closeAvatarSheetMotion(() => {
-      setAvatarModalVisible(false)
-      if (typeof onClosed === 'function') {
-        onClosed()
-      }
-    })
-  }
-
-  const closeAvatarUrlSheet = (onClosed) => {
-    closeAvatarUrlSheetMotion(() => {
-      setAvatarUrlModalVisible(false)
-      if (typeof onClosed === 'function') {
-        onClosed()
-      }
-    })
-  }
-
-  const handlePickAvatar = async () => {
-    closeAvatarSheet(async () => {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 1
-      })
-      if (result.canceled || !result.assets?.length) {
-        return
-      }
-
-      const avatarAsset = result.assets[0]
-      await handleAvatarUpdate({
-        avatarInput: avatarAsset,
-        optimisticAvatar: avatarAsset.uri
-      })
-    })
-  }
-
-  const handleOpenAvatarUrlModal = () => {
-    closeAvatarSheet(() => {
-      setAvatarUrlModalVisible(true)
-    })
-  }
-
-  const handleUpdateAvatarByUrl = async () => {
-    const formattedAvatarUrl = localAvatarUrlInput.trim()
-
-    if (formattedAvatarUrl !== localAvatarUrlInput) {
-      Toast.show({
-        type: 'info',
-        text1: 'Formatted value',
-        text2: 'Avatar URL spacing has been cleaned.'
-      })
-      setLocalAvatarUrlInput(formattedAvatarUrl)
-    }
-
-    if (!isHttpUrl(formattedAvatarUrl)) {
-      Toast.show({
-        type: 'info',
-        text1: 'Invalid URL',
-        text2: 'Please enter a valid http(s) image URL'
-      })
-      return
-    }
-
-    closeAvatarUrlSheet(async () => {
-      const isSuccess = await handleAvatarUpdate({
-        avatarInput: formattedAvatarUrl,
-        optimisticAvatar: formattedAvatarUrl
-      })
-      if (isSuccess) {
-        setLocalAvatarUrlInput('')
-      }
-    })
-  }
-
-  const handleViewAvatar = () => {
-    closeAvatarSheet(() => {
-      setAvatarViewerVisible(true)
-    })
   }
 
   const handleSubmitProfileField = async (fieldKey, nextValue) => {
@@ -395,33 +303,40 @@ const Profile = () => {
     setIsRefreshingProfile(true)
     setIsRefreshingPosts(true)
 
-    reloadCurrentUser().finally(() => {
+    refetchProfile().finally(() => {
       setIsRefreshingProfile(false)
     })
+
+    if (!serverUser?.$id) {
+      setIsRefreshingPosts(false)
+      return
+    }
 
     refetchPosts().finally(() => {
       setIsRefreshingPosts(false)
     })
   }
 
-  const refreshing = isRefreshingProfile || isRefreshingPosts
-
   const handleDeletePost = async (postId) => {
-    const previousLocalPosts = localPosts
-    setLocalPosts((current) => current.filter((post) => post?.$id !== postId))
+    if (deletingPostId) return
+
+    const deletingPost = localPosts.find((post) => post?.$id === postId)
+    if (!deletingPost) return
 
     setDeletingPostId(postId)
     try {
       await deletePost({ postId })
+      updateLocalPosts((current) =>
+        current.filter((post) => post?.$id !== postId)
+      )
+      applyDeletedPostStats(deletingPost)
+
       Toast.show({
         type: 'success',
         text1: 'Success',
         text2: 'Post deleted successfully'
       })
-
-      await Promise.all([refetchPosts(), reloadCurrentUser()])
     } catch (error) {
-      setLocalPosts(previousLocalPosts)
       Toast.show({
         type: 'error',
         text1: 'Error',
@@ -432,7 +347,7 @@ const Profile = () => {
     }
   }
 
-  const logout = async () => {
+  const handleLogout = async () => {
     await signOut()
 
     setServerUser(null)
@@ -447,6 +362,8 @@ const Profile = () => {
     })
   }
 
+  const refreshing = isRefreshingProfile || isRefreshingPosts
+
   return (
     <SafeAreaProvider>
       <SafeAreaView className='bg-primary h-full'>
@@ -460,8 +377,8 @@ const Profile = () => {
               showOptions={true}
               onDeletePost={handleDeletePost}
               isDeleting={deletingPostId === item.$id}
+              isDeleteDisabled={Boolean(deletingPostId)}
               onVotePost={handleVotePost}
-              isVoting={votingPostId === item.$id}
             />
           )}
           ListHeaderComponent={() => (
@@ -480,7 +397,7 @@ const Profile = () => {
                 <TouchableOpacity
                   className='w-10 h-10 items-center justify-center'
                   activeOpacity={0.7}
-                  onPress={logout}
+                  onPress={handleLogout}
                 >
                   <Image
                     source={icons.logout}
@@ -491,29 +408,10 @@ const Profile = () => {
               </View>
 
               <View className='w-full flex-row items-center bg-black-100 border border-black-200 rounded-2xl p-4'>
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    setAvatarModalVisible(true)
-                  }}
-                >
-                  <View className='w-24 h-24 border border-secondary rounded-xl justify-center items-center overflow-hidden'>
-                    <Image
-                      source={
-                        serverUser.avatar
-                          ? { uri: serverUser.avatar }
-                          : images.profile
-                      }
-                      className='w-full h-full rounded-xl'
-                      resizeMode='cover'
-                    />
-                    {isAvatarUpdating ? (
-                      <View className='absolute inset-0 bg-black/60 justify-center items-center'>
-                        <ActivityIndicator size='small' color='#FFFFFF' />
-                      </View>
-                    ) : null}
-                  </View>
-                </TouchableOpacity>
+                <ProfileAvatarModal
+                  user={serverUser}
+                  onSubmitAvatar={handleAvatarUpdate}
+                />
                 <View className='self-stretch w-px bg-black-200 mx-4' />
                 <View className='flex-1'>
                   <Text className='text-white font-psemibold text-lg'>
@@ -690,106 +588,6 @@ const Profile = () => {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
         />
-
-        <AnimatedBottomSheetModal
-          visible={avatarSheetMounted}
-          onRequestClose={() => closeAvatarSheet()}
-          onBackdropPress={() => closeAvatarSheet()}
-          backdropOpacity={avatarSheetBackdropOpacity}
-          sheetTranslateY={avatarSheetTranslateY}
-          contentClassName='bg-primary rounded-t-3xl px-4 pt-5 pb-8'
-        >
-          <View className='items-center mb-4'>
-            <View className='w-10 h-1.5 rounded-full bg-black-200' />
-          </View>
-          <Text className='text-white font-psemibold text-lg'>
-            Update avatar
-          </Text>
-          <Text className='text-gray-100 text-sm mt-2'>
-            Choose image in your device or update directly by URL.
-          </Text>
-          <CustomButton
-            title='View image'
-            handlePress={handleViewAvatar}
-            containerStyles='mt-5 bg-black-200'
-            textStyles='text-white'
-          />
-          <CustomButton
-            title='Choose image in your device'
-            handlePress={handlePickAvatar}
-            containerStyles='mt-3'
-            isLoading={isAvatarUpdating}
-          />
-          <CustomButton
-            title='Update with image URL'
-            handlePress={handleOpenAvatarUrlModal}
-            containerStyles='mt-3 bg-black-200'
-            textStyles='text-white'
-            isLoading={isAvatarUpdating}
-          />
-        </AnimatedBottomSheetModal>
-
-        <AnimatedBottomSheetModal
-          visible={avatarUrlSheetMounted}
-          onRequestClose={() => closeAvatarUrlSheet()}
-          onBackdropPress={() => closeAvatarUrlSheet()}
-          backdropOpacity={avatarUrlSheetBackdropOpacity}
-          sheetTranslateY={avatarUrlSheetTranslateY}
-          contentClassName='bg-primary rounded-t-3xl px-4 pt-5 pb-8'
-        >
-          <View className='items-center mb-4'>
-            <View className='w-10 h-1.5 rounded-full bg-black-200' />
-          </View>
-          <Text className='text-white font-psemibold text-lg'>
-            Update avatar by URL
-          </Text>
-          <Text className='text-gray-100 text-sm mt-2'>
-            Paste a public http(s) image URL.
-          </Text>
-          <TextInput
-            value={localAvatarUrlInput}
-            onChangeText={setLocalAvatarUrlInput}
-            placeholder='https://example.com/avatar.jpg'
-            placeholderTextColor='#7B7B8B'
-            autoCapitalize='none'
-            autoCorrect={false}
-            className='mt-4 border border-black-200 rounded-xl bg-black-200 text-white px-3 py-3 text-sm'
-          />
-          <CustomButton
-            title='Submit URL'
-            handlePress={handleUpdateAvatarByUrl}
-            containerStyles='mt-4'
-            isLoading={isAvatarUpdating}
-          />
-        </AnimatedBottomSheetModal>
-
-        <Modal
-          visible={avatarViewerVisible}
-          transparent
-          animationType='fade'
-          onRequestClose={() => setAvatarViewerVisible(false)}
-        >
-          <View className='flex-1 justify-center items-center px-5'>
-            <Pressable
-              className='absolute inset-0 bg-black/90'
-              onPress={() => setAvatarViewerVisible(false)}
-            />
-            <View className='w-full items-center'>
-              <Image
-                source={
-                  serverUser.avatar
-                    ? { uri: serverUser.avatar }
-                    : images.profile
-                }
-                className='w-full h-80'
-                resizeMode='contain'
-              />
-              <Text className='text-gray-100 text-xs mt-4 text-center'>
-                Tap outside the image to close
-              </Text>
-            </View>
-          </View>
-        </Modal>
 
         <ProfileEditModal
           visible={isEditProfileVisible}

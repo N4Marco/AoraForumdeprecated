@@ -1,18 +1,17 @@
 import { Text, View, Image } from 'react-native'
 import { useRef, useState } from 'react'
-import { Link, useRouter } from 'expo-router'
+import { Link } from 'expo-router'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import Toast from 'react-native-toast-message'
 
 import { images } from '../../constants'
 import { getCurrentUser, signIn } from '../../lib/appwrite'
-import { useGlobalContext } from '../../context/GlobalProvider'
+import { useGlobalContext } from '../../hooks/GlobalProvider'
 import FormField from '../../components/FormField'
 import CustomButton from '../../components/CustomButton'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view'
 
 const SignIn = () => {
-  const router = useRouter()
   const emailRef = useRef(null)
   const passwordRef = useRef(null)
 
@@ -39,13 +38,13 @@ const SignIn = () => {
 
       return
     }
+
     setIsSubmitting(true)
     try {
       await signIn(form.email, form.password)
       const currentUser = await getCurrentUser()
       setServerUser(currentUser)
       setIsLoggedIn(Boolean(currentUser))
-      router.replace('/home')
     } catch (error) {
       Toast.show({
         type: 'error',

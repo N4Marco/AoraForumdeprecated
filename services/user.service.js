@@ -108,6 +108,16 @@ export async function getAccount(options = {}) {
 
     return currentAccount
   } catch (error) {
+    if (error.code === 401) {
+      if (logAction) {
+        logAppwriteCall('users.getAccount', {
+          message: 'No active session'
+        })
+      }
+
+      return null
+    }
+
     if (logAction) {
       logAppwriteCall('users.getAccount', {
         error: error.message
@@ -123,7 +133,7 @@ export const getCurrentUser = async (options = {}) => {
   try {
     const currentAccount = await getAccount({ logAction: false })
     if (!currentAccount) {
-      throw new Error('No user is currently signed in')
+      return null
     }
 
     const users = await tablesDB.listRows({
@@ -142,7 +152,7 @@ export const getCurrentUser = async (options = {}) => {
     })
 
     if (users.rows.length === 0) {
-      throw new Error('User profile not found')
+      return null
     }
 
     const currentUser = users.rows[0]

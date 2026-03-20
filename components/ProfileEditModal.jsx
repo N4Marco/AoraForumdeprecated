@@ -1,5 +1,7 @@
 import {
   ActivityIndicator,
+  Animated,
+  Modal,
   Pressable,
   Text,
   TextInput,
@@ -10,7 +12,6 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view'
 import Toast from 'react-native-toast-message'
 import useBottomSheetMotion from '../hooks/useBottomSheetMotion'
-import AnimatedBottomSheetModal from './AnimatedBottomSheetModal'
 
 const SEX_OPTIONS = [
   {
@@ -22,6 +23,11 @@ const SEX_OPTIONS = [
     value: 'FEMALE',
     icon: 'gender-female',
     color: '#F472B6'
+  },
+  {
+    value: 'OTHER',
+    icon: 'gender',
+    color: '#A1A1AA'
   },
   {
     value: 'SECRET',
@@ -188,152 +194,167 @@ const ProfileEditModal = ({
   }
 
   return (
-    <AnimatedBottomSheetModal
+    <Modal
       visible={mounted}
+      transparent
+      animationType='none'
       onRequestClose={() => close(onClose)}
-      onBackdropPress={() => close(onClose)}
-      backdropOpacity={backdropOpacity}
-      sheetTranslateY={translateY}
-      contentClassName='bg-primary rounded-t-3xl px-4 pt-5 pb-8 max-h-[68%]'
     >
-      <View className='items-center mb-4'>
-        <View className='w-10 h-1.5 rounded-full bg-black-200' />
-      </View>
-      {submittingField ? (
-        <View className='mt-3 flex-row items-center bg-black-100 border border-black-200 rounded-xl px-3 py-2'>
-          <ActivityIndicator size='small' color='#FFFFFF' />
-          <Text className='text-gray-100 text-xs ml-2'>
-            Saving {submittingField}...
-          </Text>
-        </View>
-      ) : null}
+      <View className='flex-1 justify-end'>
+        <Pressable className='absolute inset-0' onPress={() => close(onClose)}>
+          <Animated.View
+            style={{
+              flex: 1,
+              backgroundColor: '#000000',
+              opacity: backdropOpacity
+            }}
+          />
+        </Pressable>
 
-      <KeyboardAwareScrollView
-        className='mt-4'
-        enableOnAndroid
-        extraScrollHeight={16}
-        keyboardOpeningTime={0}
-        keyboardShouldPersistTaps='handled'
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 8 }}
-      >
-        {rows.map((row) => {
-          const isSubmitting = submittingField === row.key
-          const isBio = row.key === 'bio'
-          const isPassword = row.key === 'password'
-          const isDisabled = isSubmitting
-          const isSexSelect = row.key === 'sex'
-
-          return (
-            <View
-              key={row.key}
-              className='bg-black-100 border border-black-200 rounded-2xl p-3 mt-3'
-            >
-              <Text className='text-white font-psemibold text-sm'>
-                {row.label}
+        <Animated.View
+          className='bg-primary rounded-t-3xl px-4 pt-5 pb-8 max-h-[68%]'
+          style={{ transform: [{ translateY }] }}
+        >
+          <View className='items-center mb-4'>
+            <View className='w-10 h-1.5 rounded-full bg-black-200' />
+          </View>
+          {submittingField ? (
+            <View className='mt-3 flex-row items-center bg-black-100 border border-black-200 rounded-xl px-3 py-2'>
+              <ActivityIndicator size='small' color='#FFFFFF' />
+              <Text className='text-gray-100 text-xs ml-2'>
+                Saving {submittingField}...
               </Text>
-
-              {isSexSelect ? (
-                <View className='mt-3'>
-                  {SEX_OPTIONS.map((option) => {
-                    const isSelected = localDraft.sex === option.value
-                    return (
-                      <Pressable
-                        key={option.value}
-                        onPress={() =>
-                          setLocalDraft((current) => ({
-                            ...current,
-                            sex: option.value
-                          }))
-                        }
-                        className={`mt-2 rounded-xl border px-3 py-3 flex-row items-center justify-between ${isSelected ? 'border-secondary bg-black-200' : 'border-black-200 bg-black-200/70'}`}
-                      >
-                        <View className='flex-row items-center'>
-                          <MaterialCommunityIcons
-                            name={option.icon}
-                            size={14}
-                            color={option.color}
-                          />
-                          <Text
-                            className='text-sm font-psemibold ml-2'
-                            style={{ color: option.color }}
-                          >
-                            {option.value}
-                          </Text>
-                        </View>
-                        {isSelected ? (
-                          <View className='w-2 h-2 rounded-full bg-secondary' />
-                        ) : null}
-                      </Pressable>
-                    )
-                  })}
-                </View>
-              ) : (
-                <TextInput
-                  value={localDraft[row.key]}
-                  onChangeText={(value) =>
-                    setLocalDraft((current) => ({
-                      ...current,
-                      [row.key]: value
-                    }))
-                  }
-                  onBlur={() => handleBlurField(row.key)}
-                  placeholder={
-                    isPassword
-                      ? 'Enter new password'
-                      : `Enter ${row.label.toLowerCase()}`
-                  }
-                  placeholderTextColor='#7B7B8B'
-                  secureTextEntry={row.secureTextEntry}
-                  keyboardType={row.keyboardType}
-                  autoCapitalize={row.autoCapitalize}
-                  autoCorrect={false}
-                  multiline={Boolean(row.multiline)}
-                  numberOfLines={row.numberOfLines}
-                  maxLength={row.maxLength}
-                  textAlignVertical={isBio ? 'top' : 'center'}
-                  className={`mt-3 border border-black-200 rounded-xl bg-black-200 text-white px-3 text-sm ${isBio ? 'py-2 min-h-[92px]' : 'py-3'}`}
-                />
-              )}
-
-              {isBio ? (
-                <Text className='text-[10px] text-gray-100 mt-1 text-right'>
-                  {localDraft.bio.length}/256
-                </Text>
-              ) : null}
-
-              <View className='flex-row items-center mt-3'>
-                <Pressable
-                  className={`w-1/4 rounded-xl items-center justify-center bg-secondary py-2 ${isDisabled ? 'opacity-60' : ''}`}
-                  onPress={() => handleSubmitRow(row)}
-                  disabled={isDisabled}
-                >
-                  {isSubmitting ? (
-                    <ActivityIndicator size='small' color='#FFFFFF' />
-                  ) : (
-                    <Text className='text-primary font-psemibold text-sm'>
-                      Submit
-                    </Text>
-                  )}
-                </Pressable>
-
-                {isPassword ? null : (
-                  <Pressable
-                    className={`w-1/4 rounded-xl items-center justify-center py-2 ml-3 border border-red-500 ${isDisabled ? 'opacity-60' : ''}`}
-                    onPress={() => handleDeleteRow(row)}
-                    disabled={isDisabled}
-                  >
-                    <Text className='text-red-400 font-psemibold text-sm'>
-                      Delete
-                    </Text>
-                  </Pressable>
-                )}
-              </View>
             </View>
-          )
-        })}
-      </KeyboardAwareScrollView>
-    </AnimatedBottomSheetModal>
+          ) : null}
+
+          <KeyboardAwareScrollView
+            className='mt-4'
+            enableOnAndroid
+            extraScrollHeight={16}
+            keyboardOpeningTime={0}
+            keyboardShouldPersistTaps='handled'
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 8 }}
+          >
+            {rows.map((row) => {
+              const isSubmitting = submittingField === row.key
+              const isBio = row.key === 'bio'
+              const isPassword = row.key === 'password'
+              const isDisabled = isSubmitting
+              const isSexSelect = row.key === 'sex'
+
+              return (
+                <View
+                  key={row.key}
+                  className='bg-black-100 border border-black-200 rounded-2xl p-3 mt-3'
+                >
+                  <Text className='text-white font-psemibold text-sm'>
+                    {row.label}
+                  </Text>
+
+                  {isSexSelect ? (
+                    <View className='mt-3'>
+                      {SEX_OPTIONS.map((option) => {
+                        const isSelected = localDraft.sex === option.value
+                        return (
+                          <Pressable
+                            key={option.value}
+                            onPress={() =>
+                              setLocalDraft((current) => ({
+                                ...current,
+                                sex: option.value
+                              }))
+                            }
+                            className={`mt-2 rounded-xl border px-3 py-3 flex-row items-center justify-between ${isSelected ? 'border-secondary bg-black-200' : 'border-black-200 bg-black-200/70'}`}
+                          >
+                            <View className='flex-row items-center'>
+                              <MaterialCommunityIcons
+                                name={option.icon}
+                                size={14}
+                                color={option.color}
+                              />
+                              <Text
+                                className='text-sm font-psemibold ml-2'
+                                style={{ color: option.color }}
+                              >
+                                {option.value}
+                              </Text>
+                            </View>
+                            {isSelected ? (
+                              <View className='w-2 h-2 rounded-full bg-secondary' />
+                            ) : null}
+                          </Pressable>
+                        )
+                      })}
+                    </View>
+                  ) : (
+                    <TextInput
+                      value={localDraft[row.key]}
+                      onChangeText={(value) =>
+                        setLocalDraft((current) => ({
+                          ...current,
+                          [row.key]: value
+                        }))
+                      }
+                      onBlur={() => handleBlurField(row.key)}
+                      placeholder={
+                        isPassword
+                          ? 'Enter new password'
+                          : `Enter ${row.label.toLowerCase()}`
+                      }
+                      placeholderTextColor='#7B7B8B'
+                      secureTextEntry={row.secureTextEntry}
+                      keyboardType={row.keyboardType}
+                      autoCapitalize={row.autoCapitalize}
+                      autoCorrect={false}
+                      multiline={Boolean(row.multiline)}
+                      numberOfLines={row.numberOfLines}
+                      maxLength={row.maxLength}
+                      textAlignVertical={isBio ? 'top' : 'center'}
+                      className={`mt-3 border border-black-200 rounded-xl bg-black-200 text-white px-3 text-sm ${isBio ? 'py-2 min-h-[92px]' : 'py-3'}`}
+                    />
+                  )}
+
+                  {isBio ? (
+                    <Text className='text-[10px] text-gray-100 mt-1 text-right'>
+                      {localDraft.bio.length}/256
+                    </Text>
+                  ) : null}
+
+                  <View className='flex-row items-center mt-3'>
+                    <Pressable
+                      className={`w-1/4 rounded-xl items-center justify-center bg-secondary py-2 ${isDisabled ? 'opacity-60' : ''}`}
+                      onPress={() => handleSubmitRow(row)}
+                      disabled={isDisabled}
+                    >
+                      {isSubmitting ? (
+                        <ActivityIndicator size='small' color='#FFFFFF' />
+                      ) : (
+                        <Text className='text-primary font-psemibold text-sm'>
+                          Submit
+                        </Text>
+                      )}
+                    </Pressable>
+
+                    {isPassword ? null : (
+                      <Pressable
+                        className={`w-1/4 rounded-xl items-center justify-center py-2 ml-3 border border-red-500 ${isDisabled ? 'opacity-60' : ''}`}
+                        onPress={() => handleDeleteRow(row)}
+                        disabled={isDisabled}
+                      >
+                        <Text className='text-red-400 font-psemibold text-sm'>
+                          Delete
+                        </Text>
+                      </Pressable>
+                    )}
+                  </View>
+                </View>
+              )
+            })}
+          </KeyboardAwareScrollView>
+        </Animated.View>
+      </View>
+    </Modal>
   )
 }
 

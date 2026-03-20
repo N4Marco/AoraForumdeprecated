@@ -11,7 +11,7 @@ import CustomButton from '../../components/CustomButton'
 
 import { getPostsInHome } from '../../lib/appwrite'
 import usePostVote from '../../hooks/usePostVote'
-import { useGlobalContext } from '../../context/GlobalProvider'
+import { useGlobalContext } from '../../hooks/GlobalProvider'
 import { router } from 'expo-router'
 import Toast from 'react-native-toast-message'
 import useAppwrite from '../../lib/useAppwrite'
@@ -19,12 +19,12 @@ import useAppwrite from '../../lib/useAppwrite'
 const Home = () => {
   const { serverUser } = useGlobalContext()
   const {
-    serverData: serverPosts,
-    refetch,
+    data: serverPosts,
     error: serverPostsError,
-    isLoading
+    isLoading,
+    refetch
   } = useAppwrite(() => getPostsInHome(3, 0))
-  const { localPosts, votingPostId, handleVotePost } = usePostVote(serverPosts)
+  const { localPosts, handleVotePost } = usePostVote(serverPosts)
 
   useEffect(() => {
     if (!serverPostsError?.message) return
@@ -51,11 +51,7 @@ const Home = () => {
           data={localPosts}
           keyExtractor={(item) => item.$id}
           renderItem={({ item }) => (
-            <PostCard
-              post={item}
-              onVotePost={handleVotePost}
-              isVoting={votingPostId === item.$id}
-            />
+            <PostCard post={item} onVotePost={handleVotePost} />
           )}
           ListHeaderComponent={() => (
             <View className='flex my-6 px-4 space-y-6'>
