@@ -52,14 +52,7 @@ const Profile = () => {
     error: serverPostsError,
     isLoading: isPostsLoading,
     refetch: refetchPosts
-  } = useAppwrite(
-    () =>
-      serverUser?.$id ? getPostsInProfile(serverUser.$id) : Promise.resolve([]),
-    {
-      autoFetch: Boolean(serverUser?.$id),
-      deps: [serverUser?.$id]
-    }
-  )
+  } = useAppwrite(() => getPostsInProfile(serverUser.$id))
 
   const { localPosts, updateLocalPosts, handleVotePost } =
     usePostVote(serverPosts)
@@ -203,26 +196,10 @@ const Profile = () => {
     return latestUser
   }
 
-  const handleAvatarUpdate = async ({ avatarInput, optimisticAvatar }) => {
-    const previousAvatar = serverUser.avatar ?? null
-    setServerUser((current) =>
-      current
-        ? {
-            ...current,
-            avatar: optimisticAvatar
-          }
-        : current
-    )
-
-    Toast.show({
-      type: 'info',
-      text1: 'Info',
-      text2: 'Updating avatar...'
-    })
-
+  const handleAvatarUpdate = async ({ avatarInput }) => {
     try {
       const updatedProfile = await updateProfile({ avatar: avatarInput })
-      if (updatedProfile && Object.keys(updatedProfile).length > 0) {
+      if (updatedProfile) {
         applyProfilePatch(updatedProfile)
       }
       onRefresh()
@@ -233,14 +210,6 @@ const Profile = () => {
       })
       return true
     } catch (error) {
-      setServerUser((current) =>
-        current
-          ? {
-              ...current,
-              avatar: previousAvatar
-            }
-          : current
-      )
       Toast.show({
         type: 'error',
         text1: 'Error',
@@ -253,13 +222,10 @@ const Profile = () => {
   const handleSubmitProfileField = async (fieldKey, nextValue) => {
     setSubmittingProfileField(fieldKey)
     try {
-      const payload =
-        fieldKey === 'password'
-          ? { password: nextValue }
-          : { [fieldKey]: nextValue }
+      const payload = { [fieldKey]: nextValue }
       const updatedProfile = await updateProfile(payload)
       if (fieldKey !== 'password') {
-        if (updatedProfile && Object.keys(updatedProfile).length > 0) {
+        if (updatedProfile) {
           applyProfilePatch(updatedProfile)
         }
         onRefresh()
@@ -287,10 +253,6 @@ const Profile = () => {
   }
 
   const handleCopyGameAccountID = async () => {
-    if (!serverUser.gameAccountID) {
-      return
-    }
-
     await setStringAsync(String(serverUser.gameAccountID))
     Toast.show({
       type: 'success',
@@ -307,11 +269,6 @@ const Profile = () => {
       setIsRefreshingProfile(false)
     })
 
-    if (!serverUser?.$id) {
-      setIsRefreshingPosts(false)
-      return
-    }
-
     refetchPosts().finally(() => {
       setIsRefreshingPosts(false)
     })
@@ -320,14 +277,13 @@ const Profile = () => {
   const handleDeletePost = async (postId) => {
     if (deletingPostId) return
 
-    const deletingPost = localPosts.find((post) => post?.$id === postId)
-    if (!deletingPost) return
+    const deletingPost = localPosts.find((post) => post.$id === postId)
 
     setDeletingPostId(postId)
     try {
       await deletePost({ postId })
       updateLocalPosts((current) =>
-        current.filter((post) => post?.$id !== postId)
+        current.filter((post) => post.$id !== postId)
       )
       applyDeletedPostStats(deletingPost)
 
@@ -348,21 +304,27 @@ const Profile = () => {
   }
 
   const handleLogout = async () => {
-    await signOut()
+    try {
+      await signOut()
 
-    setServerUser(null)
-    setIsLoggedIn(false)
+      setServerUser(null)
+      setIsLoggedIn(false)
 
-    router.replace('/sign-in')
+      router.replace('/sign-in')
 
-    Toast.show({
-      type: 'success',
-      text1: 'Success',
-      text2: 'Logout'
-    })
+      Toast.show({
+        type: 'success',
+        text1: 'Success',
+        text2: 'Logout'
+      })
+    } catch (error) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: error.message
+      })
+    }
   }
-
-  const refreshing = isRefreshingProfile || isRefreshingPosts
 
   return (
     <SafeAreaProvider>
@@ -585,7 +547,10 @@ const Profile = () => {
             </View>
           )}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+            <RefreshControl
+              refreshing={isRefreshingProfile || isRefreshingPosts}
+              onRefresh={onRefresh}
+            />
           }
         />
 

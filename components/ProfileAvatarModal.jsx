@@ -19,7 +19,7 @@ import CustomButton from './CustomButton'
 
 const isHttpUrl = (value = '') => /^https?:\/\/\S+$/i.test(value.trim())
 
-const ProfileAvatarModal = ({ user, onSubmitAvatar }) => {
+const ProfileAvatarModal = ({ user, onSubmitUpdate }) => {
   const [avatarModalVisible, setAvatarModalVisible] = useState(false)
   const [avatarViewerVisible, setAvatarViewerVisible] = useState(false)
   const [avatarUrlModalVisible, setAvatarUrlModalVisible] = useState(false)
@@ -61,31 +61,29 @@ const ProfileAvatarModal = ({ user, onSubmitAvatar }) => {
   const closeAvatarSheet = (onClosed) => {
     closeAvatarSheetMotion(() => {
       setAvatarModalVisible(false)
-      onClosed()
+      onClosed?.()
     })
   }
 
   const closeAvatarUrlSheet = (onClosed) => {
     closeAvatarUrlSheetMotion(() => {
       setAvatarUrlModalVisible(false)
-      onClosed()
+      onClosed?.()
     })
   }
 
-  const submitAvatar = async ({
-    avatarInput,
-    optimisticAvatar,
-    onSuccess
-  } = {}) => {
+  const submitAvatar = async ({ avatarInput, onSuccess } = {}) => {
     setIsSubmitting(true)
 
     try {
-      const isSuccess = await onSubmitAvatar({
-        avatarInput,
-        optimisticAvatar
+      const isSuccess = await onSubmitUpdate({
+        fieldKey: 'avatar',
+        nextValue: avatarInput
       })
 
-      onSuccess()
+      if (isSuccess) {
+        onSuccess?.()
+      }
 
       return isSuccess
     } finally {
@@ -110,8 +108,7 @@ const ProfileAvatarModal = ({ user, onSubmitAvatar }) => {
 
       const avatarAsset = result.assets[0]
       await submitAvatar({
-        avatarInput: avatarAsset,
-        optimisticAvatar: avatarAsset.uri
+        avatarInput: avatarAsset
       })
     })
   }
@@ -150,7 +147,6 @@ const ProfileAvatarModal = ({ user, onSubmitAvatar }) => {
     closeAvatarUrlSheet(async () => {
       await submitAvatar({
         avatarInput: formattedAvatarUrl,
-        optimisticAvatar: formattedAvatarUrl,
         onSuccess: () => {
           setLocalAvatarUrlInput('')
         }

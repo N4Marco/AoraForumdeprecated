@@ -50,7 +50,7 @@ const ProfileEditModal = ({
   visible,
   onClose,
   user,
-  onSubmitField,
+  onSubmitUpdate,
   submittingField
 }) => {
   const [localDraft, setLocalDraft] = useState(createLocalDraftState(user))
@@ -136,7 +136,10 @@ const ProfileEditModal = ({
       return
     }
 
-    const isSuccess = await onSubmitField(row.key, nextValue)
+    const isSuccess = await onSubmitUpdate({
+      fieldKey: row.key,
+      nextValue
+    })
     if (isSuccess) {
       setLocalDraft((current) => ({
         ...current,
@@ -146,7 +149,10 @@ const ProfileEditModal = ({
   }
 
   const handleDeleteRow = async (row) => {
-    const isSuccess = await onSubmitField(row.key, '')
+    const isSuccess = await onSubmitUpdate({
+      fieldKey: row.key,
+      nextValue: ''
+    })
     if (isSuccess) {
       setLocalDraft((current) => ({
         ...current,
