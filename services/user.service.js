@@ -257,37 +257,26 @@ const uploadAvatarAsset = async (asset = {}) => {
   }
 }
 
-export const updateProfile = async ({
-  avatar,
-  email,
-  phone,
-  dateOfBirth,
-  sex,
-  gameAccountID,
-  bio,
-  password
-} = {}) => {
+export const updateProfile = async (input = {}) => {
   let uploadedAvatarFileId = null
 
   try {
     const payload = {}
-    payload.email = email
-    payload.phone = phone
-    payload.dateOfBirth = dateOfBirth
-    payload.sex = sex
-    payload.gameAccountID = gameAccountID
-    payload.bio = bio
-    payload.password = password
-
-    if (typeof avatar === 'string') {
-      if (avatar) {
-        payload.avatar = avatar
+    Object.entries(input).forEach(([key, value]) => {
+      if (value !== undefined) {
+        payload[key] = value
       }
-    } else if (avatar?.uri) {
-      if (isHttpUrl(avatar.uri)) {
-        payload.avatar = avatar.uri
+    })
+
+    if (typeof input.avatar === 'string') {
+      if (input.avatar) {
+        payload.avatar = input.avatar
+      }
+    } else if (input.avatar?.uri) {
+      if (isHttpUrl(input.avatar.uri)) {
+        payload.avatar = input.avatar.uri
       } else {
-        const uploadedAvatar = await uploadAvatarAsset(avatar)
+        const uploadedAvatar = await uploadAvatarAsset(input.avatar)
         payload.avatar = uploadedAvatar.url
         uploadedAvatarFileId = uploadedAvatar.fileId
       }

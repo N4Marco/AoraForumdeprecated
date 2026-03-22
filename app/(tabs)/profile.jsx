@@ -182,7 +182,7 @@ const Profile = () => {
     }
   }
 
-  const handleSubmitProfileField = async (fieldKey, nextValue) => {
+  const handleSubmitProfileField = async ({ fieldKey, nextValue }) => {
     setSubmittingProfileField(fieldKey)
     try {
       const payload = { [fieldKey]: nextValue }

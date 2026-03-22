@@ -330,24 +330,6 @@ export const getTopics = async () => {
 
 //#region Hard Posts
 
-const getContentRawMeta = (contentRaw = '') => {
-  const blocks = getContentRawBlocks(contentRaw)
-  const paragraphBlocksQty = blocks.filter(
-    (block) => block.type === 'paragraph'
-  ).length
-  const imageBlocksQty = blocks.filter((block) => block.type === 'image').length
-  const videoBlocksQty = blocks.filter((block) => block.type === 'video').length
-
-  return {
-    blocksQty: blocks.length,
-    textBlocksQty: paragraphBlocksQty,
-    paragraphBlocksQty,
-    imageBlocksQty,
-    videoBlocksQty,
-    mediaBlocksQty: imageBlocksQty + videoBlocksQty
-  }
-}
-
 const mimeByExtension = {
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
