@@ -22,23 +22,23 @@ const useRoleInfoAnimation = (role) => {
 
   const roleInfoItems = useMemo(
     () => [
-      { type: 'badge', value: role?.roleName || '-' },
+      { type: 'badge', value: role?.name || '-' },
       {
         type: 'text',
         value: role?.description || 'No role description'
       },
       {
         type: 'text',
-        value: `Joined at ${formatRoleJoinedAt(role?.joinedAt)}`
+        value: `Joined at ${formatRoleJoinedAt(role?.$createdAt)}`
       }
     ],
-    [role?.description, role?.joinedAt, role?.roleName]
+    [role?.description, role?.$createdAt, role?.name]
   )
 
   const currentRoleInfo = roleInfoItems[roleInfoStep] || roleInfoItems[0]
 
   const handleToggleRoleInfo = useCallback(() => {
-    if (role?.roleName === 'CUSTOMER' || isRoleInfoAnimatingRef.current) {
+    if (role?.name === 'CUSTOMER' || isRoleInfoAnimatingRef.current) {
       return
     }
 
@@ -82,7 +82,7 @@ const useRoleInfoAnimation = (role) => {
       })
     })
   }, [
-    role?.roleName,
+    role?.name,
     roleInfoItems.length,
     roleInfoOpacity,
     roleInfoStep,
@@ -96,8 +96,8 @@ const useRoleInfoAnimation = (role) => {
     isRoleInfoAnimatingRef.current = false
   }, [
     role?.description,
-    role?.joinedAt,
-    role?.roleName,
+    role?.$createdAt,
+    role?.name,
     roleInfoOpacity,
     roleInfoTranslateY
   ])
@@ -107,7 +107,7 @@ const useRoleInfoAnimation = (role) => {
     roleInfoOpacity,
     roleInfoTranslateY,
     handleToggleRoleInfo,
-    isRoleCustomer: role?.roleName === 'CUSTOMER'
+    isRoleCustomer: role?.name === 'CUSTOMER'
   }
 }
 

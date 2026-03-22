@@ -35,9 +35,6 @@ import { setStringAsync } from 'expo-clipboard'
 import usePostVote from '../../hooks/usePostVote'
 import useAppwrite from '../../lib/useAppwrite'
 
-const isPublishedPost = (post = {}) => post?.status === 'PUBLISHED'
-const clampCount = (value) => Math.max(0, Number(value) || 0)
-
 const Profile = () => {
   const { serverUser, setServerUser, setIsLoggedIn } = useGlobalContext()
   const { error: profileError, refetch: refetchProfileData } = useAppwrite(
@@ -52,16 +49,18 @@ const Profile = () => {
     error: serverPostsError,
     isLoading: isPostsLoading,
     refetch: refetchPosts
-  } = useAppwrite(() => getPostsInProfile(serverUser.$id))
+  } = useAppwrite(() => getPostsInProfile(serverUser.$id, 3, 0))
 
-  const { localPosts, updateLocalPosts, handleVotePost } =
-    usePostVote(serverPosts)
+  const { localPosts, handleVotePost } = usePostVote(serverPosts)
 
   const [isRefreshingProfile, setIsRefreshingProfile] = useState(false)
   const [isRefreshingPosts, setIsRefreshingPosts] = useState(false)
 
   const [isEditProfileVisible, setIsEditProfileVisible] = useState(false)
   const [deletingPostId, setDeletingPostId] = useState(null)
+  const [pendingDeletedPostIds, setPendingDeletedPostIds] = useState(
+    () => new Set()
+  )
   const [submittingProfileField, setSubmittingProfileField] = useState(null)
   const hasBio = serverUser?.bio
 
@@ -143,42 +142,6 @@ const Profile = () => {
     }
   ]
 
-  const applyProfilePatch = (profileRecord) => {
-    if (!profileRecord) {
-      return
-    }
-    setServerUser(profileRecord)
-  }
-
-  const applyDeletedPostStats = (post = {}) => {
-    setServerUser((current) => {
-      if (!current) return current
-
-      const nextProfile = {
-        ...current,
-        totalPosts: clampCount(current.totalPosts) - 1
-      }
-
-      if (isPublishedPost(post)) {
-        nextProfile.publishedPostsQty =
-          clampCount(current.publishedPostsQty) - 1
-        nextProfile.publishedUpVoteQty =
-          clampCount(current.publishedUpVoteQty) - clampCount(post.upVoteQty)
-        nextProfile.publishedDownVoteQty =
-          clampCount(current.publishedDownVoteQty) -
-          clampCount(post.downVoteQty)
-      }
-
-      return {
-        ...nextProfile,
-        totalPosts: clampCount(nextProfile.totalPosts),
-        publishedPostsQty: clampCount(nextProfile.publishedPostsQty),
-        publishedUpVoteQty: clampCount(nextProfile.publishedUpVoteQty),
-        publishedDownVoteQty: clampCount(nextProfile.publishedDownVoteQty)
-      }
-    })
-  }
-
   const refetchProfile = async () => {
     const latestUser = await refetchProfileData()
 
@@ -190,10 +153,19 @@ const Profile = () => {
     return latestUser
   }
 
+  const markPostPendingDeletion = (postId) => {
+    setPendingDeletedPostIds((current) => {
+      const next = new Set(current)
+      next.add(postId)
+      return next
+    })
+  }
+
   const handleAvatarUpdate = async ({ avatarInput }) => {
     try {
       const updatedProfile = await updateProfile({ avatar: avatarInput })
-      applyProfilePatch(updatedProfile)
+      setServerUser(updatedProfile)
+
       Toast.show({
         type: 'success',
         text1: 'Success',
@@ -215,7 +187,7 @@ const Profile = () => {
     try {
       const payload = { [fieldKey]: nextValue }
       const updatedProfile = await updateProfile(payload)
-      applyProfilePatch(updatedProfile)
+      setServerUser(updatedProfile)
 
       Toast.show({
         type: 'success',
@@ -263,15 +235,11 @@ const Profile = () => {
   const handleDeletePost = async (postId) => {
     if (deletingPostId) return
 
-    const deletingPost = localPosts.find((post) => post.$id === postId)
-
     setDeletingPostId(postId)
     try {
       await deletePost({ postId })
-      updateLocalPosts((current) =>
-        current.filter((post) => post.$id !== postId)
-      )
-      applyDeletedPostStats(deletingPost)
+      markPostPendingDeletion(postId)
+      await refetchProfile()
 
       Toast.show({
         type: 'success',
@@ -318,20 +286,32 @@ const Profile = () => {
         <FlatList
           data={localPosts}
           keyExtractor={(item) => item.$id}
-          renderItem={({ item }) => (
-            <PostCard
-              post={item}
-              showStatus={true}
-              showOptions={true}
-              onDeletePost={handleDeletePost}
-              isDeleting={deletingPostId === item.$id}
-              isDeleteDisabled={Boolean(deletingPostId)}
-              onVotePost={handleVotePost}
-            />
-          )}
+          renderItem={({ item }) =>
+            pendingDeletedPostIds.has(item.$id) ? (
+              <View className='px-4 mb-6'>
+                <View className='bg-black-100 border border-black-200 rounded-xl px-3 py-3'>
+                  <Text className='text-[11px] text-gray-100 leading-4'>
+                    {
+                      "Bài viết sẽ được xóa trong vòng 1 ngày kể từ bây giờ, có thể hoàn tác thông qua 'Kho lưu trữ' trong cài đặt."
+                    }
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <PostCard
+                post={item}
+                showStatus={true}
+                showOptions={true}
+                onDeletePost={handleDeletePost}
+                isDeleting={deletingPostId === item.$id}
+                isDeleteDisabled={Boolean(deletingPostId)}
+                onVotePost={handleVotePost}
+              />
+            )
+          }
           ListHeaderComponent={() => (
             <View className='w-full my-6 px-4'>
-              <View className='w-full flex-row items-center mb-8'>
+              <View className='w-full flex-row items-center mb-4'>
                 <TouchableOpacity
                   className='w-10 h-10 items-center justify-center'
                   activeOpacity={0.7}
@@ -340,7 +320,7 @@ const Profile = () => {
                   <Feather name='edit-2' size={20} color='#CDCDE0' />
                 </TouchableOpacity>
 
-                <ProfileRoleInfoCard role={serverUser.role} />
+                <ProfileRoleInfoCard role={serverUser.userRole.role} />
 
                 <TouchableOpacity
                   className='w-10 h-10 items-center justify-center'
