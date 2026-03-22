@@ -257,27 +257,6 @@ const uploadAvatarAsset = async (asset = {}) => {
   }
 }
 
-const updatableProfileFields = [
-  'avatar',
-  'email',
-  'phone',
-  'dateOfBirth',
-  'sex',
-  'gameAccountID',
-  'bio'
-]
-
-const pickProfilePatch = (source = {}) => {
-  const patch = {}
-  for (const key of updatableProfileFields) {
-    if (source[key] !== undefined) {
-      patch[key] = source[key]
-    }
-  }
-
-  return patch
-}
-
 export const updateProfile = async ({
   avatar,
   email,
@@ -322,13 +301,13 @@ export const updateProfile = async ({
         logInternal: false
       }
     )
-    const profilePatch = pickProfilePatch(functionPayload?.user)
+    const updatedUser = functionPayload?.user ?? null
 
     logAppwriteCall('users.updateProfile', {
-      ...profilePatch
+      message: 'Update profile success'
     })
 
-    return profilePatch
+    return updatedUser
   } catch (error) {
     if (uploadedAvatarFileId) {
       try {

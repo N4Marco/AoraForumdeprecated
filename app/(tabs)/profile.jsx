@@ -59,6 +59,7 @@ const Profile = () => {
 
   const [isRefreshingProfile, setIsRefreshingProfile] = useState(false)
   const [isRefreshingPosts, setIsRefreshingPosts] = useState(false)
+
   const [isEditProfileVisible, setIsEditProfileVisible] = useState(false)
   const [deletingPostId, setDeletingPostId] = useState(null)
   const [submittingProfileField, setSubmittingProfileField] = useState(null)
@@ -142,18 +143,11 @@ const Profile = () => {
     }
   ]
 
-  const applyProfilePatch = (profilePatch = {}) => {
-    if (!profilePatch || Object.keys(profilePatch).length === 0) {
+  const applyProfilePatch = (profileRecord) => {
+    if (!profileRecord) {
       return
     }
-    setServerUser((current) =>
-      current
-        ? {
-            ...current,
-            ...profilePatch
-          }
-        : current
-    )
+    setServerUser(profileRecord)
   }
 
   const applyDeletedPostStats = (post = {}) => {
@@ -199,10 +193,7 @@ const Profile = () => {
   const handleAvatarUpdate = async ({ avatarInput }) => {
     try {
       const updatedProfile = await updateProfile({ avatar: avatarInput })
-      if (updatedProfile) {
-        applyProfilePatch(updatedProfile)
-      }
-      onRefresh()
+      applyProfilePatch(updatedProfile)
       Toast.show({
         type: 'success',
         text1: 'Success',
@@ -224,12 +215,7 @@ const Profile = () => {
     try {
       const payload = { [fieldKey]: nextValue }
       const updatedProfile = await updateProfile(payload)
-      if (fieldKey !== 'password') {
-        if (updatedProfile) {
-          applyProfilePatch(updatedProfile)
-        }
-        onRefresh()
-      }
+      applyProfilePatch(updatedProfile)
 
       Toast.show({
         type: 'success',
