@@ -285,10 +285,15 @@ const Profile = () => {
       <SafeAreaView className='bg-primary h-full'>
         <FlatList
           data={localPosts}
+          contentContainerStyle={{
+            paddingHorizontal: 18,
+            paddingTop: 20,
+            paddingBottom: 30
+          }}
           keyExtractor={(item) => item.$id}
           renderItem={({ item }) =>
             pendingDeletedPostIds.has(item.$id) ? (
-              <View className='px-4 mb-6'>
+              <View className='mb-6'>
                 <View className='bg-black-100 border border-black-200 rounded-xl px-3 py-3'>
                   <Text className='text-[11px] text-gray-100 leading-4'>
                     {
@@ -311,7 +316,7 @@ const Profile = () => {
             )
           }
           ListHeaderComponent={() => (
-            <View className='w-full my-6 px-4'>
+            <View className='w-full my-6'>
               <View className='w-full flex-row items-center mb-4'>
                 <TouchableOpacity
                   className='w-10 h-10 items-center justify-center'
@@ -341,7 +346,7 @@ const Profile = () => {
                   user={serverUser}
                   onSubmitAvatar={handleAvatarUpdate}
                 />
-                <View className='self-stretch w-px bg-black-200 mx-4' />
+                <View className='self-stretch w-px px-2 bg-black-200' />
                 <View className='flex-1'>
                   <Text className='text-white font-psemibold text-lg'>
                     {serverUser.username}
