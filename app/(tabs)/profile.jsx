@@ -300,8 +300,9 @@ const Profile = () => {
             ) : (
               <PostCard
                 post={item}
-                showStatus={true}
-                showOptions={true}
+                showStatus
+                showVote
+                showOptions
                 onDeletePost={handleDeletePost}
                 isDeleting={deletingPostId === item.$id}
                 isDeleteDisabled={Boolean(deletingPostId)}

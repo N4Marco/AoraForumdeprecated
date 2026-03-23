@@ -12,7 +12,7 @@ import {
   tablesDB,
   topicsPublicCollectionId
 } from '../lib/appwrite.client'
-import { getContentRawBlocks, parseContentRaw } from '../lib/contentRaw'
+import { parseContentRaw } from '../utils/contentRaw'
 import { getAccount } from './user.service'
 
 const buildPublishedPostsQueries = ({
@@ -213,6 +213,43 @@ export const getPendingPosts = async ({ limit, offset } = {}) => {
   }
 }
 
+export const getPostById = async (postId) => {
+  try {
+    const response = await tablesDB.listRows({
+      databaseId: databaseId,
+      tableId: postsPublicCollectionId,
+      queries: [
+        Query.equal('$id', postId),
+        Query.limit(1),
+        Query.select([
+          '*',
+          'creator.$id',
+          'creator.username',
+          'creator.avatar',
+          'topic.$id',
+          'topic.name'
+        ])
+      ]
+    })
+
+    const row = response.rows[0]
+    if (!row) {
+      throw new Error('Post not found')
+    }
+
+    logAppwriteCall('posts.getPostById', {
+      postId
+    })
+
+    return row
+  } catch (error) {
+    logAppwriteCall('posts.getPostById', {
+      error: error.message
+    })
+    throw new Error('Failed to load post')
+  }
+}
+
 export const reviewPost = async ({ postId, action }) => {
   try {
     const payload = await executePostsFunction(
@@ -403,48 +440,31 @@ const getPostMediaSize = (asset = {}) => {
   return 1
 }
 
-const getMediaUrl = (media) => {
-  if (typeof media === 'string') return media
-  if (typeof media?.url === 'string') return media.url
-  if (typeof media?.uri === 'string' && /^https?:\/\//.test(media.uri)) {
-    return media.uri
-  }
-  return null
-}
+export const getPostMediaViewUrl = (fileId) =>
+  storage.getFileViewURL(storageId, fileId).toString()
 
-const coerceContentRawString = (contentRaw = '') => {
-  if (typeof contentRaw === 'string') return contentRaw
-  if (
-    contentRaw &&
-    typeof contentRaw === 'object' &&
-    !Array.isArray(contentRaw)
-  ) {
-    return JSON.stringify(contentRaw)
-  }
-  return ''
-}
+const isPostMediaBlock = (block = {}) =>
+  block?.type === 'image' || block?.type === 'video'
 
 const applyUploadedMediaFileIds = (contentRaw = '', uploadedMedias = []) => {
   const parsed = parseContentRaw(contentRaw)
-  const sourceBlocks = Array.isArray(parsed.blocks) ? parsed.blocks : []
-  const uploadedList = Array.isArray(uploadedMedias) ? uploadedMedias : []
-  let mediaIndex = 0
 
-  const blocks = sourceBlocks.map((block) => {
-    if (!block || typeof block !== 'object') return block
-    if (block.type !== 'image' && block.type !== 'video') return block
+  const resContentRaw = parsed.blocks.map((block) => {
+    if (!isPostMediaBlock(block)) return block
 
-    const uploaded = uploadedList[mediaIndex]
-    mediaIndex += 1
-
-    if (!uploaded?.fileId) return block
-    return {
+    const { mediaRefKey, ...rest } = {
       ...block,
-      fileId: uploaded.fileId
+      fileId: uploadedMedias.find(
+        (media) => media.mediaRefKey === block.mediaRefKey
+      )?.fileId
     }
+
+    return rest
   })
 
-  return JSON.stringify({ blocks })
+  return {
+    blocks: resContentRaw
+  }
 }
 
 const cleanupUploadedPostMedias = async (uploadedMedias = []) => {
@@ -467,6 +487,9 @@ const cleanupUploadedPostMedias = async (uploadedMedias = []) => {
 //#endregion
 
 //#region abc
+export const getFilePreviewUrl = (fileId) =>
+  storage.getFilePreviewURL(storageId, fileId).toString()
+
 const uploadPostMedias = async (medias = [], option = {}) => {
   const { logAction = true } = option
 
@@ -481,14 +504,16 @@ const uploadPostMedias = async (medias = [], option = {}) => {
 
   try {
     for (const [index, media] of medias.entries()) {
-      const fileName = getPostMediaFileName(media, index)
-      if (!isAllowedPostMedia(media, fileName)) {
+      const { mediaRefKey, type, asset } = media
+
+      const fileName = getPostMediaFileName(asset, index)
+      if (!isAllowedPostMedia(asset, fileName)) {
         throw new Error(
           'Only jpg, jpeg, png, mp4, mov, and m4v files are allowed'
         )
       }
-      const fileType = getPostMediaMimeType(media, fileName)
-      const fileSize = getPostMediaSize(media)
+      const fileType = getPostMediaMimeType(asset, fileName)
+      const fileSize = getPostMediaSize(asset)
 
       const uploadedFile = await storage.createFile({
         bucketId: storageId,
@@ -497,7 +522,7 @@ const uploadPostMedias = async (medias = [], option = {}) => {
           name: fileName,
           type: fileType,
           size: fileSize,
-          uri: media.uri
+          uri: asset.uri
         },
         permissions: [
           Permission.read(Role.any()),
@@ -506,19 +531,10 @@ const uploadPostMedias = async (medias = [], option = {}) => {
         ]
       })
 
-      const fileUrl = storage
-        .getFileViewURL(storageId, uploadedFile.$id)
-        .toString()
-      const normalizedType = String(fileType).toLowerCase().startsWith('image/')
-        ? 'image'
-        : String(fileType).toLowerCase().startsWith('video/')
-          ? 'video'
-          : 'file'
-
       uploadedUrls.push({
+        mediaRefKey,
         fileId: uploadedFile.$id,
-        url: fileUrl,
-        type: normalizedType,
+        type,
         mimeType: fileType
       })
     }
@@ -541,33 +557,28 @@ const uploadPostMedias = async (medias = [], option = {}) => {
   }
 }
 
-export const submitPostForReview = async (
+export const submitPostForReview = async ({
   title,
   contentRaw,
   topicId,
   medias = []
-) => {
-  const normalizedContentRaw = coerceContentRawString(contentRaw)
-
+}) => {
   let uploadedMedias = []
-
   try {
-    uploadedMedias = await uploadPostMedias(medias, { logAction: false })
+    uploadedMedias = await uploadPostMedias(medias, {
+      logAction: false
+    })
 
-    const mediaUrls = Array.isArray(uploadedMedias)
-      ? uploadedMedias.map((media) => getMediaUrl(media)).filter(Boolean)
-      : []
     const contentRawWithMediaFileIds = applyUploadedMediaFileIds(
-      normalizedContentRaw,
+      contentRaw,
       uploadedMedias
     )
 
     const payload = await executePostsFunction(
       {
         title,
-        contentRaw: contentRawWithMediaFileIds,
-        topic: topicId,
-        ...(mediaUrls.length ? { medias: mediaUrls } : {})
+        contentRaw: JSON.stringify(contentRawWithMediaFileIds),
+        topic: topicId
       },
       'POST',
       '/create',

@@ -23,7 +23,7 @@ const Home = () => {
     error: serverPostsError,
     isLoading,
     refetch
-  } = useAppwrite(() => getPostsInHome(3, 0))
+  } = useAppwrite(() => getPostsInHome(10, 0))
   const { localPosts, handleVotePost } = usePostVote(serverPosts)
 
   useEffect(() => {
@@ -49,13 +49,18 @@ const Home = () => {
       <SafeAreaView className='bg-primary h-full'>
         <FlatList
           data={localPosts}
+          contentContainerStyle={{
+            paddingHorizontal: 18,
+            paddingTop: 20,
+            paddingBottom: 30
+          }}
           keyExtractor={(item) => item.$id}
           renderItem={({ item }) => (
-            <PostCard post={item} onVotePost={handleVotePost} />
+            <PostCard post={item} onVotePost={handleVotePost} showVote />
           )}
           ListHeaderComponent={() => (
-            <View className='flex my-6 px-4 space-y-6'>
-              <View className='flex justify-between items-start flex-row mb-6'>
+            <View className='flex mb-4'>
+              <View className='flex justify-between items-start flex-row mb-4'>
                 <View>
                   <Text className='font-pmedium text-sm text-gray-100'>
                     Welcome Back

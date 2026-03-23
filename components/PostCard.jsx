@@ -12,9 +12,10 @@ import { VideoView, useVideoPlayer } from 'expo-video'
 import Ionicons from '@expo/vector-icons/Ionicons'
 
 import { icons } from '../constants'
-import { getContentRawBlocks } from '../lib/contentRaw'
+import { getContentRawBlocks } from '../utils/contentRaw'
 import { formatDate } from '../utils/datetime'
 import useBottomSheetMotion from '../hooks/useBottomSheetMotion'
+import { getFilePreviewUrl } from '../services/post.service'
 
 const TEXT_BLOCK_TYPES = new Set(['paragraph'])
 const MEDIA_BLOCK_TYPES = new Set(['image', 'video'])
@@ -46,7 +47,9 @@ const buildRenderableBlocks = (post = {}) => {
       }
 
       if (MEDIA_BLOCK_TYPES.has(block?.type)) {
-        const url = mediaUrls[mediaIndex] ?? null
+        const url = block.fileId
+          ? getFilePreviewUrl(block.fileId)
+          : (mediaUrls[mediaIndex] ?? null)
         mediaIndex += 1
 
         return {
@@ -158,6 +161,7 @@ const PostCard = ({
   post,
   showStatus = false,
   showOptions = false,
+  showVote = false,
   onDeletePost,
   isDeleting = false,
   isDeleteDisabled = false,
@@ -221,7 +225,7 @@ const PostCard = ({
   }
 
   return (
-    <View className='px-4 mb-6'>
+    <View className='mb-6'>
       <View className='bg-black-100 rounded-2xl p-4 border border-black-200'>
         <View className='flex-row items-center'>
           <View className='w-10 h-10 rounded-lg border border-secondary justify-center items-center p-0.5'>
@@ -315,77 +319,79 @@ const PostCard = ({
           return null
         })}
 
-        <View className='flex-row items-center justify-between mt-4 pt-3 border-t border-black-200'>
-          <TouchableOpacity
-            className={`flex-row items-center rounded-lg px-3 py-2 border ${
-              isVoteDisabled
-                ? 'opacity-50 border-black-200'
-                : post.userVote === 'upVote'
-                  ? 'border-green-500'
-                  : 'border-black-200'
-            }`}
-            activeOpacity={0.7}
-            onPress={() => handleVote('upVote')}
-            disabled={isVoteDisabled || typeof onVotePost !== 'function'}
-          >
-            <Ionicons
-              name='arrow-up'
-              size={14}
-              color={
-                post.userVote === 'upVote' && !isVoteDisabled
-                  ? '#4ADE80'
-                  : '#7B7B8B'
-              }
-            />
-            <Text className='text-xs text-gray-100 font-pregular ml-2'>
-              <Text
-                className={`font-psemibold ${
+        {showVote && (
+          <View className='flex-row items-center justify-between mt-4 pt-3 border-t border-black-200'>
+            <TouchableOpacity
+              className={`flex-row items-center rounded-lg px-3 py-2 border ${
+                isVoteDisabled
+                  ? 'opacity-50 border-black-200'
+                  : post.userVote === 'upVote'
+                    ? 'border-green-500'
+                    : 'border-black-200'
+              }`}
+              activeOpacity={0.7}
+              onPress={() => handleVote('upVote')}
+              disabled={isVoteDisabled || typeof onVotePost !== 'function'}
+            >
+              <Ionicons
+                name='arrow-up'
+                size={14}
+                color={
                   post.userVote === 'upVote' && !isVoteDisabled
-                    ? 'text-green-400'
-                    : 'text-white'
-                }`}
-              >
-                {post.upVoteQty}
+                    ? '#4ADE80'
+                    : '#7B7B8B'
+                }
+              />
+              <Text className='text-xs text-gray-100 font-pregular ml-2'>
+                <Text
+                  className={`font-psemibold ${
+                    post.userVote === 'upVote' && !isVoteDisabled
+                      ? 'text-green-400'
+                      : 'text-white'
+                  }`}
+                >
+                  {post.upVoteQty}
+                </Text>
+                {' upvote'}
               </Text>
-              {' upvote'}
-            </Text>
-          </TouchableOpacity>
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            className={`flex-row items-center rounded-lg px-3 py-2 border ${
-              isVoteDisabled
-                ? 'opacity-50 border-black-200'
-                : post.userVote === 'downVote'
-                  ? 'border-red-400'
-                  : 'border-black-200'
-            }`}
-            activeOpacity={0.7}
-            onPress={() => handleVote('downVote')}
-            disabled={isVoteDisabled}
-          >
-            <Ionicons
-              name='arrow-down'
-              size={14}
-              color={
-                post.userVote === 'downVote' && !isVoteDisabled
-                  ? '#F87171'
-                  : '#7B7B8B'
-              }
-            />
-            <Text className='text-xs text-gray-100 font-pregular ml-2'>
-              <Text
-                className={`font-psemibold ${
+            <TouchableOpacity
+              className={`flex-row items-center rounded-lg px-3 py-2 border ${
+                isVoteDisabled
+                  ? 'opacity-50 border-black-200'
+                  : post.userVote === 'downVote'
+                    ? 'border-red-400'
+                    : 'border-black-200'
+              }`}
+              activeOpacity={0.7}
+              onPress={() => handleVote('downVote')}
+              disabled={isVoteDisabled}
+            >
+              <Ionicons
+                name='arrow-down'
+                size={14}
+                color={
                   post.userVote === 'downVote' && !isVoteDisabled
-                    ? 'text-red-400'
-                    : 'text-white'
-                }`}
-              >
-                {post.downVoteQty}
+                    ? '#F87171'
+                    : '#7B7B8B'
+                }
+              />
+              <Text className='text-xs text-gray-100 font-pregular ml-2'>
+                <Text
+                  className={`font-psemibold ${
+                    post.userVote === 'downVote' && !isVoteDisabled
+                      ? 'text-red-400'
+                      : 'text-white'
+                  }`}
+                >
+                  {post.downVoteQty}
+                </Text>
+                {' downvote'}
               </Text>
-              {' downvote'}
-            </Text>
-          </TouchableOpacity>
-        </View>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
 
       <Modal

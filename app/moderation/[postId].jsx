@@ -2,6 +2,7 @@ import {
   DeviceEventEmitter,
   Modal,
   Pressable,
+  RefreshControl,
   ScrollView,
   Text,
   View
@@ -11,59 +12,56 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Toast from 'react-native-toast-message'
 
-import { reviewPost } from '../../lib/appwrite'
+import { getPostById, reviewPost } from '../../lib/appwrite'
 import CustomButton from '../../components/CustomButton'
 import PostCard from '../../components/PostCard'
+import useAppwrite from '../../lib/useAppwrite'
+import { Ionicons } from '@expo/vector-icons'
 
 const ModerationDetail = () => {
   const params = useLocalSearchParams()
 
   const parsedPost = (() => {
     try {
-      if (typeof params.post !== 'string') return null
       return JSON.parse(params.post)
     } catch {
       return null
     }
   })()
 
-  const serverPost = parsedPost
-  const postId = serverPost?.$id
-  const [localPost, setLocalPost] = useState(serverPost)
+  const {
+    data: serverPost,
+    isLoading: isPostLoading,
+    error: postError,
+    refetch: refetchPost
+  } = useAppwrite(() => getPostById(parsedPost.$id), {
+    deps: [parsedPost.$id],
+    initialData: null
+  })
+
+  const [localPost, setLocalPost] = useState(null)
 
   const [pendingAction, setPendingAction] = useState(null)
   const [isConfirmVisible, setIsConfirmVisible] = useState(false)
   const [isSubmittingReview, setIsSubmittingReview] = useState(false)
+  const [isRefreshing, setIsRefreshing] = useState(false)
 
   useEffect(() => {
-    setLocalPost(serverPost)
+    if (serverPost) {
+      setLocalPost(serverPost)
+    }
   }, [serverPost])
 
   const openConfirmReview = (action) => {
-    if (!postId || isSubmittingReview) return
     setPendingAction(action)
     setIsConfirmVisible(true)
   }
 
   const handleConfirmReview = async () => {
-    if (!postId || !pendingAction || isSubmittingReview) return
-
-    const previousLocalPost = localPost
-    const nextStatus = pendingAction === 'accept' ? 'PUBLISHED' : 'REJECTED'
-
-    setLocalPost((current) =>
-      current
-        ? {
-            ...current,
-            status: nextStatus
-          }
-        : current
-    )
-
     setIsConfirmVisible(false)
     setIsSubmittingReview(true)
     try {
-      await reviewPost({ postId, action: pendingAction })
+      await reviewPost({ postId: localPost.$id, action: pendingAction })
       Toast.show({
         type: 'success',
         text1: 'Success',
@@ -72,10 +70,9 @@ const ModerationDetail = () => {
             ? 'Post approved successfully'
             : 'Post denied successfully'
       })
-      DeviceEventEmitter.emit('moderation:reviewed', { postId })
+      DeviceEventEmitter.emit('moderation:reviewed', { postId: localPost.$id })
       router.back()
     } catch (error) {
-      setLocalPost(previousLocalPost)
       Toast.show({
         type: 'error',
         text1: 'Error',
@@ -88,34 +85,63 @@ const ModerationDetail = () => {
   }
 
   const closeConfirmReview = () => {
-    if (isSubmittingReview) return
     setIsConfirmVisible(false)
     setPendingAction(null)
   }
 
-  if (!localPost || !postId) {
+  const onRefresh = async () => {
+    setIsRefreshing(true)
+    await refetchPost().finally(() => setIsRefreshing(false))
+  }
+
+  if (isPostLoading) {
+    return (
+      <SafeAreaView className='bg-primary h-full px-4 pt-6'>
+        <Text className='text-white font-psemibold text-lg'>
+          Loading post...
+        </Text>
+      </SafeAreaView>
+    )
+  }
+
+  if (!localPost) {
     return (
       <SafeAreaView className='bg-primary h-full px-4 pt-6'>
         <Text className='text-white font-psemibold text-lg'>
           Post not found
         </Text>
-        <Text className='text-gray-100 mt-2'>Unable to load post data.</Text>
+        <Text className='text-gray-100 mt-2'>
+          {postError?.message || 'Unable to load post data.'}
+        </Text>
       </SafeAreaView>
     )
   }
 
   return (
     <SafeAreaView className='bg-primary h-full'>
-      <ScrollView contentContainerStyle={{ paddingTop: 20, paddingBottom: 20 }}>
-        <View className='px-4 mb-4'>
-          <Text className='text-2xl text-white font-psemibold'>
-            Review post
+      <ScrollView
+        className='h-full'
+        contentContainerStyle={{
+          paddingHorizontal: 18,
+          paddingTop: 20,
+          paddingBottom: 30
+        }}
+        refreshControl={
+          <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} />
+        }
+      >
+        <View className='flex-row items-end px-3 pb-4'>
+          <View className='w-10 h-10 rounded-xl bg-secondary items-center justify-center mr-3'>
+            <Ionicons name='card-outline' size={19} color='#161622' />
+          </View>
+          <Text className='text-2xl text-white font-psemibold underline'>
+            Review Post
           </Text>
         </View>
         <PostCard post={localPost} showStatus />
       </ScrollView>
 
-      <View className='absolute bottom-0 left-0 right-0 px-4 pb-8 pt-4 bg-primary border-t border-black-200'>
+      <View className='fixed bottom-0 left-0 right-0 pt-4 px-4 bg-primary border-t border-black-200'>
         <View
           className={`flex-row gap-3 ${isSubmittingReview ? 'opacity-70' : ''}`}
           pointerEvents={isSubmittingReview ? 'none' : 'auto'}

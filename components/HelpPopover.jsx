@@ -47,7 +47,7 @@ const styles = StyleSheet.create({
   popoverWrapper: {
     position: 'absolute',
     right: 0,
-    bottom: 64,
+    bottom: 58,
     width: 240,
     zIndex: 30,
     shadowColor: '#000',
@@ -59,7 +59,7 @@ const styles = StyleSheet.create({
   arrow: {
     width: 12,
     height: 12,
-    right: 22,
+    right: 18,
     bottom: -6,
     transform: [{ rotate: '45deg' }]
   }
