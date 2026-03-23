@@ -81,18 +81,17 @@ const InlineVideoBlock = ({ url }) => {
   }, [play, player])
 
   return (
-    <View className='w-full h-64 rounded-xl mt-2 overflow-hidden bg-black-200 border border-black-200'>
-      {play ? (
-        <VideoView
-          player={player}
-          style={{ width: '100%', height: '100%' }}
-          contentFit='contain'
-          nativeControls
-          surfaceType='textureView'
-        />
-      ) : (
+    <View className='relative w-full h-64 rounded-xl mt-2 overflow-hidden bg-black-200 border border-black-200'>
+      <VideoView
+        player={player}
+        style={{ width: '100%', height: '100%' }}
+        contentFit='contain'
+        nativeControls
+        surfaceType='textureView'
+      />
+      {!play && (
         <TouchableOpacity
-          className='flex-1 justify-center items-center'
+          className='absolute inset-0 flex-1 justify-center items-center'
           activeOpacity={0.7}
           onPress={() => {
             setPlay(true)
@@ -165,18 +164,6 @@ const PostCard = ({
   onVotePost,
   isVoting = false
 }) => {
-  const title = post?.title ?? ''
-  const creator = post?.creator ?? {}
-  const topic = post?.topic ?? {}
-  const username = creator?.username
-  const avatar = creator?.avatar
-  const topicName = topic.name ? topic.name : ''
-  const createdLabel = formatDate(post?.$createdAt)
-  const avatarSource = avatar ? { uri: avatar } : null
-  const upVoteQty = post?.upVoteQty
-  const downVoteQty = post?.downVoteQty
-  const postStatus = post?.status
-  const userVote = post?.userVote ?? null
   const [isDeleteConfirmVisible, setIsDeleteConfirmVisible] = useState(false)
   const [isVoteCoolingDown, setIsVoteCoolingDown] = useState(false)
   const voteCooldownRef = useRef(false)
@@ -229,15 +216,6 @@ const PostCard = ({
   }
 
   const handleVote = async (action) => {
-    if (
-      !post?.$id ||
-      voteCooldownRef.current ||
-      isVoting ||
-      typeof onVotePost !== 'function'
-    ) {
-      return
-    }
-
     startVoteCooldown()
     await onVotePost(post.$id, action)
   }
@@ -247,9 +225,9 @@ const PostCard = ({
       <View className='bg-black-100 rounded-2xl p-4 border border-black-200'>
         <View className='flex-row items-center'>
           <View className='w-10 h-10 rounded-lg border border-secondary justify-center items-center p-0.5'>
-            {avatarSource ? (
+            {post.creator.avatar ? (
               <Image
-                source={avatarSource}
+                source={{ uri: post.creator.avatar }}
                 className='w-full h-full rounded-lg'
                 resizeMode='cover'
               />
@@ -262,20 +240,20 @@ const PostCard = ({
               className='text-white font-psemibold text-sm'
               numberOfLines={1}
             >
-              {username}
+              {post.creator.username}
             </Text>
             <Text
               className='text-xs text-gray-100 font-pregular'
               numberOfLines={1}
             >
-              {createdLabel}
+              {formatDate(post.$createdAt)}
             </Text>
           </View>
           <View className='flex-row items-center'>
-            {topicName ? (
+            {post.topic.name ? (
               <View className='px-2.5 py-1 rounded-full bg-black-200 border border-black-200'>
                 <Text className='text-[10px] text-gray-100 font-pmedium'>
-                  {topicName}
+                  {post.topic.name}
                 </Text>
               </View>
             ) : null}
@@ -283,10 +261,10 @@ const PostCard = ({
             {showStatus && (
               <View
                 className={`px-2.5 py-1 rounded-full border border-white ml-2
-                ${postStatus === 'PENDING' ? 'bg-orange-400' : postStatus === 'PUBLISHED' ? 'bg-green-500' : ''}`}
+                ${post.status === 'PENDING' ? 'bg-orange-400' : post.status === 'PUBLISHED' ? 'bg-green-500' : ''}`}
               >
                 <Text className='text-[10px] text-white font-pmedium'>
-                  {postStatus}
+                  {post.status}
                 </Text>
               </View>
             )}
@@ -312,7 +290,7 @@ const PostCard = ({
           className='text-white font-psemibold text-base mt-3'
           numberOfLines={2}
         >
-          {title}
+          {post.title}
         </Text>
         {renderableBlocks.map((block, index) => {
           if (block.type === 'paragraph') {
@@ -342,7 +320,7 @@ const PostCard = ({
             className={`flex-row items-center rounded-lg px-3 py-2 border ${
               isVoteDisabled
                 ? 'opacity-50 border-black-200'
-                : userVote === 'upVote'
+                : post.userVote === 'upVote'
                   ? 'border-green-500'
                   : 'border-black-200'
             }`}
@@ -354,18 +332,20 @@ const PostCard = ({
               name='arrow-up'
               size={14}
               color={
-                userVote === 'upVote' && !isVoteDisabled ? '#4ADE80' : '#7B7B8B'
+                post.userVote === 'upVote' && !isVoteDisabled
+                  ? '#4ADE80'
+                  : '#7B7B8B'
               }
             />
             <Text className='text-xs text-gray-100 font-pregular ml-2'>
               <Text
                 className={`font-psemibold ${
-                  userVote === 'upVote' && !isVoteDisabled
+                  post.userVote === 'upVote' && !isVoteDisabled
                     ? 'text-green-400'
                     : 'text-white'
                 }`}
               >
-                {upVoteQty}
+                {post.upVoteQty}
               </Text>
               {' upvote'}
             </Text>
@@ -375,19 +355,19 @@ const PostCard = ({
             className={`flex-row items-center rounded-lg px-3 py-2 border ${
               isVoteDisabled
                 ? 'opacity-50 border-black-200'
-                : userVote === 'downVote'
+                : post.userVote === 'downVote'
                   ? 'border-red-400'
                   : 'border-black-200'
             }`}
             activeOpacity={0.7}
             onPress={() => handleVote('downVote')}
-            disabled={isVoteDisabled || typeof onVotePost !== 'function'}
+            disabled={isVoteDisabled}
           >
             <Ionicons
               name='arrow-down'
               size={14}
               color={
-                userVote === 'downVote' && !isVoteDisabled
+                post.userVote === 'downVote' && !isVoteDisabled
                   ? '#F87171'
                   : '#7B7B8B'
               }
@@ -395,12 +375,12 @@ const PostCard = ({
             <Text className='text-xs text-gray-100 font-pregular ml-2'>
               <Text
                 className={`font-psemibold ${
-                  userVote === 'downVote' && !isVoteDisabled
+                  post.userVote === 'downVote' && !isVoteDisabled
                     ? 'text-red-400'
                     : 'text-white'
                 }`}
               >
-                {downVoteQty}
+                {post.downVoteQty}
               </Text>
               {' downvote'}
             </Text>
