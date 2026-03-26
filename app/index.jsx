@@ -4,44 +4,55 @@ import { Redirect, router } from 'expo-router'
 
 import { images } from '../constants'
 import CustomButton from '../components/CustomButton'
-import { useGlobalContext } from '../context/GlobalProvider'
+import { useGlobalContext } from '../hooks/GlobalProvider'
 import { useEffect, useState } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
 export default function App() {
-  const { isLoading, isLoggedIn } = useGlobalContext()
+  const { isLoading: isAuthLoading, isLoggedIn } = useGlobalContext()
   const [isFirstLaunch, setIsFirstLaunch] = useState(null)
 
   useEffect(() => {
-    let isMounted = true
+    let isCancelled = false
 
     const checkFirstLaunch = async () => {
       try {
         const value = await AsyncStorage.getItem('hasLaunchedBefore')
 
-        if (!isMounted) return
+        if (isCancelled) return
 
         if (value === null) {
           await AsyncStorage.setItem('hasLaunchedBefore', 'true')
-          if (isMounted) setIsFirstLaunch(true)
+          if (!isCancelled) setIsFirstLaunch(true)
           return
         }
 
         setIsFirstLaunch(false)
-      } catch (error) {
-        console.log('Failed to check first launch flag:', error)
-        if (isMounted) setIsFirstLaunch(false)
+      } catch {
+        if (!isCancelled) setIsFirstLaunch(false)
       }
     }
 
     checkFirstLaunch()
 
     return () => {
-      isMounted = false
+      isCancelled = true
     }
   }, [])
 
-  if (isFirstLaunch === null || (!isFirstLaunch && isLoading)) return null
+  if (isFirstLaunch === null || (!isFirstLaunch && isAuthLoading)) {
+    return (
+      <SafeAreaProvider>
+        <SafeAreaView className='bg-primary h-full px-4 pt-8'>
+          <View className='h-10 rounded-xl bg-black-200 mb-4' />
+          <View className='h-52 rounded-3xl bg-black-200 mb-4' />
+          <View className='h-6 rounded-lg bg-black-200 mb-2' />
+          <View className='h-6 rounded-lg bg-black-200 mb-4 w-4/5' />
+          <View className='h-12 rounded-2xl bg-black-200' />
+        </SafeAreaView>
+      </SafeAreaProvider>
+    )
+  }
 
   if (!isFirstLaunch) {
     return <Redirect href={isLoggedIn ? '/home' : '/sign-in'} />
@@ -97,12 +108,3 @@ export default function App() {
     </SafeAreaProvider>
   )
 }
-
-// rnfes: react native funtional expert component with styles
-// jsx - javascript xml:JSX is a preprocessor step that adds XML syntax to JavaScript, you can definitely use React without JSX but JSX makes React a lot more elegant
-
-// Set-ExecutionPolicy RemoteSigned
-// Set-ExecutionPolicy Restricted
-// Set-ExecutionPolicy RemoteSigned -Scope CurrentUser - X
-// eas update:configure
-// npm install expo@latest

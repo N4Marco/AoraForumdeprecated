@@ -12,10 +12,8 @@ import {
   tablesDB,
   topicsPublicCollectionId
 } from '../lib/appwrite.client'
+import { parseContentRaw } from '../utils/contentRaw'
 import { getAccount } from './user.service'
-
-const trimText = (value) =>
-  typeof value === 'string' ? value.trim() : String(value ?? '').trim()
 
 const buildPublishedPostsQueries = ({
   limit,
@@ -36,12 +34,8 @@ const buildPublishedPostsQueries = ({
     ...extraQueries
   ]
 
-  if (typeof limit === 'number') {
-    queries.push(Query.limit(limit))
-  }
-  if (typeof offset === 'number') {
-    queries.push(Query.offset(offset))
-  }
+  queries.push(Query.limit(limit))
+  queries.push(Query.offset(offset))
 
   return queries
 }
@@ -62,15 +56,10 @@ const buildPendingPostsQueries = ({
       'topic.name'
     ]),
     Query.orderDesc('$createdAt'),
+    Query.limit(limit),
+    Query.offset(offset),
     ...extraQueries
   ]
-
-  if (typeof limit === 'number') {
-    queries.push(Query.limit(limit))
-  }
-  if (typeof offset === 'number') {
-    queries.push(Query.offset(offset))
-  }
 
   return queries
 }
@@ -78,87 +67,121 @@ const buildPendingPostsQueries = ({
 const listPublishedPosts = async ({
   limit,
   offset,
-  extraQueries = []
+  extraQueries = [],
+  options = {}
 } = {}) => {
-  if (!postsPublicCollectionId) {
-    throw new Error('Posts collection id is not configured')
-  }
+  const { logAction = true } = options
 
-  const response = await tablesDB.listRows({
-    databaseId: databaseId,
-    tableId: postsPublicCollectionId,
-    queries: buildPublishedPostsQueries({
-      limit,
-      offset,
-      extraQueries
+  try {
+    const response = await tablesDB.listRows({
+      databaseId: databaseId,
+      tableId: postsPublicCollectionId,
+      queries: buildPublishedPostsQueries({
+        limit,
+        offset,
+        extraQueries
+      })
     })
-  })
 
-  return response.rows
+    if (logAction) {
+      logAppwriteCall('posts.listPublishedPosts', {
+        length: response.rows.length
+      })
+    }
+
+    return response.rows
+  } catch (error) {
+    if (logAction) {
+      logAppwriteCall('posts.listPublishedPosts', {
+        error: error.message
+      })
+    }
+    throw new Error('Failed to load posts')
+  }
 }
 
-const listPendingPosts = async ({ limit, offset, extraQueries = [] } = {}) => {
-  if (!postsPublicCollectionId) {
-    throw new Error('Posts collection id is not configured')
-  }
+const listPendingPosts = async ({
+  limit,
+  offset,
+  extraQueries = [],
+  options = {}
+} = {}) => {
+  const { logAction = true } = options
 
-  const response = await tablesDB.listRows({
-    databaseId: databaseId,
-    tableId: postsPublicCollectionId,
-    queries: buildPendingPostsQueries({
-      limit,
-      offset,
-      extraQueries
+  try {
+    const response = await tablesDB.listRows({
+      databaseId: databaseId,
+      tableId: postsPublicCollectionId,
+      queries: buildPendingPostsQueries({
+        limit,
+        offset,
+        extraQueries
+      })
     })
-  })
 
-  return response.rows
+    if (logAction) {
+      logAppwriteCall('posts.getPendingPosts', {
+        length: response.rows.length
+      })
+    }
+
+    return response.rows
+  } catch (error) {
+    if (logAction) {
+      logAppwriteCall('posts.getPendingPosts', {
+        error: error.message
+      })
+    }
+    throw new Error('Failed to load pending posts')
+  }
 }
 
 export const getPostsInHome = async (limit, offset) => {
   try {
     const posts = await listPublishedPosts({
       limit,
-      offset
-    })
-    logAppwriteCall('posts.getPostsInHome', {
-      limit,
       offset,
-      data: {
-        ...posts
-      }
+      options: { logAction: false }
     })
+
+    logAppwriteCall('posts.getPostsInHome', {
+      length: posts.length
+    })
+
     return posts
   } catch (error) {
     logAppwriteCall('posts.getPostsInHome', {
       error: error.message
     })
-    throw new Error('Something wrong when trying to get posts')
+    throw new Error('Failed to load posts')
   }
 }
 
 export const getPostsInProfile = async (userId, limit, offset) => {
+  const queries = [
+    Query.equal('creator', userId),
+    Query.select([
+      '*',
+      'creator.$id',
+      'creator.username',
+      'creator.avatar',
+      'topic.$id',
+      'topic.name'
+    ]),
+    Query.orderDesc('$createdAt'),
+    Query.limit(limit),
+    Query.offset(offset)
+  ]
+
   try {
     const response = await tablesDB.listRows({
       databaseId: databaseId,
       tableId: postsPublicCollectionId,
-      queries: [
-        Query.equal('creator', userId),
-        Query.select([
-          '*',
-          'creator.$id',
-          'creator.username',
-          'creator.avatar',
-          'topic.$id',
-          'topic.name'
-        ]),
-        Query.orderDesc('$createdAt')
-      ]
+      queries
     })
 
     logAppwriteCall('posts.getPostsInProfile', {
-      creatorId: userId,
-      rowsQty: response.rows.length
+      length: response.rows.length
     })
 
     return response.rows
@@ -166,7 +189,7 @@ export const getPostsInProfile = async (userId, limit, offset) => {
     logAppwriteCall('posts.getPostsInProfile', {
       error: error.message
     })
-    throw new Error('Something wrong when trying to get posts')
+    throw new Error('Failed to load user posts')
   }
 }
 
@@ -178,8 +201,7 @@ export const getPendingPosts = async ({ limit, offset } = {}) => {
     })
 
     logAppwriteCall('posts.getPendingPosts', {
-      limit,
-      offset
+      length: posts.length
     })
 
     return posts
@@ -191,65 +213,147 @@ export const getPendingPosts = async ({ limit, offset } = {}) => {
   }
 }
 
-export const reviewPost = async ({ postId, action }) => {
-  if (!postId) {
-    throw new Error('Post id is required')
-  }
-  if (action !== 'accept' && action !== 'deny') {
-    throw new Error('Invalid review action')
-  }
-
+export const getPostById = async (postId) => {
   try {
-    const method = 'POST'
-    const path = `/review/${postId}`
-    const payload = await executePostsFunction({}, method, path, {
-      logInternal: false
+    const response = await tablesDB.listRows({
+      databaseId: databaseId,
+      tableId: postsPublicCollectionId,
+      queries: [
+        Query.equal('$id', postId),
+        Query.limit(1),
+        Query.select([
+          '*',
+          'creator.$id',
+          'creator.username',
+          'creator.avatar',
+          'topic.$id',
+          'topic.name'
+        ])
+      ]
     })
+
+    const row = response.rows[0]
+    if (!row) {
+      throw new Error('Post not found')
+    }
+
+    logAppwriteCall('posts.getPostById', {
+      postId
+    })
+
+    return row
+  } catch (error) {
+    logAppwriteCall('posts.getPostById', {
+      error: error.message
+    })
+    throw new Error('Failed to load post')
+  }
+}
+
+export const reviewPost = async ({ postId, action }) => {
+  try {
+    const payload = await executePostsFunction(
+      {
+        postId,
+        action
+      },
+      'POST',
+      '/review',
+      {
+        logInternal: false
+      }
+    )
+
     logAppwriteCall('posts.reviewPost', {
       postId,
-      action,
-      method,
-      path
+      action
     })
 
     return payload.message
   } catch (error) {
-    logAppwriteCall('reviewPost', error.message)
-    throw new Error('Some thing wrong when reviewing posts.')
+    logAppwriteCall('posts.reviewPost', {
+      error: error.message
+    })
+    throw new Error('Failed to review post')
+  }
+}
+
+export const deletePost = async ({ postId }) => {
+  try {
+    const payload = await executePostsFunction(
+      { postId },
+      'POST',
+      '/post/delete',
+      { logInternal: false }
+    )
+
+    logAppwriteCall('posts.deletePost', {
+      postId
+    })
+
+    return payload.message
+  } catch (error) {
+    logAppwriteCall('posts.deletePost', {
+      error: error.message
+    })
+    throw new Error('Failed to delete post')
+  }
+}
+
+export const votePost = async ({ postId, action }) => {
+  try {
+    const payload = await executePostsFunction(
+      {
+        postId,
+        action
+      },
+      'POST',
+      '/vote',
+      { logInternal: false }
+    )
+
+    logAppwriteCall('posts.votePost', {
+      postId,
+      action
+    })
+
+    return payload.post
+  } catch (error) {
+    logAppwriteCall('posts.votePost', {
+      error: error.message
+    })
+    throw new Error('Failed to vote post')
   }
 }
 
 export const searchPosts = async (key) => {
   try {
-    const normalizedKey = trimText(key)
-
-    const filteredPosts = await listPublishedPosts({
+    const posts = await listPublishedPosts({
       limit: 100,
-      extraQueries: [Query.search('title', normalizedKey)]
+      extraQueries: [Query.search('title', key)]
     })
+
     logAppwriteCall('posts.searchPosts', {
-      key: normalizedKey,
-      response: filteredPosts
+      length: posts.length
     })
-    return filteredPosts
+
+    return posts
   } catch (error) {
-    logAppwriteCall('posts.searchPosts', error.message)
+    logAppwriteCall('posts.searchPosts', {
+      error: error.message
+    })
     throw new Error('Failed to search posts')
   }
 }
 
 export const getTopics = async () => {
-  if (!topicsPublicCollectionId) {
-    throw new Error('Topics collection id is not configured')
-  }
-
   try {
     const topics = await tablesDB.listRows({
       databaseId: databaseId,
       tableId: topicsPublicCollectionId
     })
     logAppwriteCall('posts.getTopics', {
-      response: topics
+      length: topics.rows.length
     })
 
     return topics.rows
@@ -257,241 +361,122 @@ export const getTopics = async () => {
     logAppwriteCall('posts.getTopics', {
       error: error.message
     })
-    throw new Error(error.message ?? 'Failed to fetch topics')
+    throw new Error('Failed to fetch topics')
   }
 }
 
-const normalizeParagraphSegment = (segment) => {
-  if (typeof segment === 'string') {
-    return {
-      text: segment,
-      bold: false,
-      italic: false,
-      color: 'default'
-    }
-  }
-  if (!segment || typeof segment !== 'object') {
-    return {
-      text: '',
-      bold: false,
-      italic: false,
-      color: 'default'
-    }
-  }
+//#region Hard Posts
 
-  return {
-    text: typeof segment.text === 'string' ? segment.text : '',
-    bold: Boolean(segment.bold),
-    italic: Boolean(segment.italic),
-    color: typeof segment.color === 'string' ? segment.color : 'default'
-  }
-}
-
-const textBlockTypes = new Set(['paragraph', 'quote', 'code'])
-const mediaBlockTypes = new Set(['image', 'video'])
-
-const getParagraphText = (content = []) =>
-  content
-    .map((segment) => normalizeParagraphSegment(segment).text)
-    .join('')
-    .trim()
-
-const normalizeContentRaw = (contentRaw = '') => {
-  if (
-    contentRaw &&
-    typeof contentRaw === 'object' &&
-    !Array.isArray(contentRaw)
-  ) {
-    const sourceBlocks = Array.isArray(contentRaw.blocks)
-      ? contentRaw.blocks
-      : []
-    const blocks = sourceBlocks
-      .map((block) => {
-        if (!block || typeof block !== 'object') return null
-        const blockType = trimText(block.type).toLowerCase()
-
-        if (textBlockTypes.has(blockType)) {
-          const sourceContent = Array.isArray(block.content)
-            ? block.content
-            : []
-          const content = sourceContent
-            .map((segment) => normalizeParagraphSegment(segment))
-            .filter((segment) => segment.text)
-          if (content.length === 0) return null
-          return {
-            type: blockType,
-            content
-          }
-        }
-        if (mediaBlockTypes.has(blockType)) {
-          const fileId = trimText(block.fileId)
-          if (!fileId) return null
-          return {
-            type: blockType,
-            fileId
-          }
-        }
-        return null
-      })
-      .filter(Boolean)
-
-    return { blocks }
-  }
-
-  const normalizedText = trimText(contentRaw).replaceAll('\r\n', '\n')
-  if (!normalizedText) {
-    return { blocks: [] }
-  }
-
-  return {
-    blocks: normalizedText.split('\n\n').map((paragraph) => ({
-      type: 'paragraph',
-      content: [
-        {
-          text: paragraph
-        }
-      ]
-    }))
-  }
-}
-
-const getContentRawMeta = (contentRaw = '') => {
-  const normalized = normalizeContentRaw(contentRaw)
-  const paragraphBlocksQty = normalized.blocks.filter(
-    (block) => block.type === 'paragraph'
-  ).length
-  const quoteBlocksQty = normalized.blocks.filter(
-    (block) => block.type === 'quote'
-  ).length
-  const codeBlocksQty = normalized.blocks.filter(
-    (block) => block.type === 'code'
-  ).length
-  const imageBlocksQty = normalized.blocks.filter(
-    (block) => block.type === 'image'
-  ).length
-  const videoBlocksQty = normalized.blocks.filter(
-    (block) => block.type === 'video'
-  ).length
-
-  return {
-    blocksQty: normalized.blocks.length,
-    textBlocksQty: paragraphBlocksQty + quoteBlocksQty + codeBlocksQty,
-    paragraphBlocksQty,
-    quoteBlocksQty,
-    codeBlocksQty,
-    imageBlocksQty,
-    videoBlocksQty,
-    mediaBlocksQty: imageBlocksQty + videoBlocksQty
-  }
-}
-
-const mimeByExtension = {
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  gif: 'image/gif',
-  mp4: 'video/mp4',
-  mov: 'video/quicktime',
-  m4v: 'video/x-m4v'
-}
-
-const allowedPostMediaExtensions = new Set([
-  'jpg',
-  'jpeg',
-  'png',
-  'gif',
-  'mp4',
-  'mov',
-  'm4v'
-])
 const allowedPostMediaMimeTypes = new Set([
   'image/jpeg',
   'image/png',
-  'image/gif',
   'video/mp4',
   'video/quicktime',
   'video/x-m4v',
   'video/mov'
 ])
 
-const getFileExtension = (value = '') => {
-  if (typeof value !== 'string') return ''
-  const sanitized = value.split('?')[0]
-  const dotIndex = sanitized.lastIndexOf('.')
-  if (dotIndex < 0) return ''
-  return sanitized.slice(dotIndex + 1).toLowerCase()
-}
+const getPostMediaFileName = (asset) => asset.fileName
 
-const getPostMediaFileName = (asset = {}, index = 0) => {
-  if (asset.fileName) return asset.fileName
-  if (asset.name) return asset.name
+const getPostMediaMimeType = (asset) => asset.mimeType
 
-  const extension = getFileExtension(asset.uri) || 'jpg'
-  return `post-media-${Date.now()}-${index}.${extension}`
-}
+const isAllowedPostMedia = (asset) =>
+  allowedPostMediaMimeTypes.has(asset.mimeType)
 
-const getPostMediaMimeType = (asset = {}, fileName = '') => {
-  if (asset.mimeType) return asset.mimeType
-  if (asset.type && typeof asset.type === 'string') return asset.type
+const getPostMediaSize = (asset) => asset.fileSize
 
-  const extension = getFileExtension(fileName) || getFileExtension(asset.uri)
-  return mimeByExtension[extension] || 'application/octet-stream'
-}
+export const getPostMediaViewUrl = (fileId) =>
+  storage.getFileViewURL(storageId, fileId).toString()
 
-const isAllowedPostMedia = (asset = {}, fileName = '') => {
-  const extension =
-    getFileExtension(fileName) ||
-    getFileExtension(asset.fileName) ||
-    getFileExtension(asset.name) ||
-    getFileExtension(asset.uri)
-  if (allowedPostMediaExtensions.has(extension)) return true
+const isPostMediaBlock = (block = {}) =>
+  block?.type === 'image' || block?.type === 'video'
 
-  const mimeType = String(getPostMediaMimeType(asset, fileName)).toLowerCase()
-  return allowedPostMediaMimeTypes.has(mimeType)
-}
+const applyUploadedMediaFileIds = (contentRaw = '', uploadedMedias = []) => {
+  const parsed = parseContentRaw(contentRaw)
 
-const getPostMediaSize = (asset = {}) => {
-  if (typeof asset.fileSize === 'number' && asset.fileSize > 0) {
-    return asset.fileSize
+  const resContentRaw = parsed.blocks.map((block) => {
+    if (!isPostMediaBlock(block)) return block
+
+    const { mediaRefKey, ...rest } = {
+      ...block,
+      fileId: uploadedMedias.find(
+        (media) => media.mediaRefKey === block.mediaRefKey
+      )?.fileId
+    }
+
+    return rest
+  })
+
+  return {
+    blocks: resContentRaw
   }
-  if (typeof asset.size === 'number' && asset.size > 0) {
-    return asset.size
-  }
-
-  return 1
 }
 
-const normalizeMediaUrl = (media) => {
-  if (typeof media === 'string') return media
-  if (typeof media?.url === 'string') return media.url
-  if (typeof media?.uri === 'string' && /^https?:\/\//.test(media.uri)) {
-    return media.uri
-  }
-  return null
+const cleanupUploadedPostMedias = async (uploadedMedias = []) => {
+  const fileIds = (Array.isArray(uploadedMedias) ? uploadedMedias : [])
+    .map((media) => media?.fileId)
+    .filter(Boolean)
+
+  if (fileIds.length === 0) return
+
+  await Promise.allSettled(
+    fileIds.map((fileId) =>
+      storage.deleteFile({
+        bucketId: storageId,
+        fileId
+      })
+    )
+  )
 }
 
-export const uploadPostMedias = async (medias = []) => {
-  if (!Array.isArray(medias) || medias.length === 0) return []
+//#endregion
+
+//#region File compute
+
+// Một asset video đầy đủ khi pick được có dạng:
+// {
+//  "assetId":
+//  "B7BBF3E1-8BD9-4F3D-94F9-B2A0756EEFCD/L0/001",
+//  "base64": null,
+//  "duration": 10233.333333333332,
+//  "exif": null,
+//  "fileName": "IMG_0797.MOV",
+//  "fileSize": 71702217,
+//  "height": 3840,
+//  "mimeType": "video/quicktime",
+//  "pairedVideoAsset": null,
+//  "type": "video",
+//  "uri": "file:///var/mobile/Containers/Data/Application/A136EE7A-D420-4F16-823B-50F06A40CC01/Library/Caches/ExponentExperienceData/@uni7mau/aorahomework/ImagePicker/F41FC06E-E767-4620-B35D-C7C0440C9901.MOV",
+//  "width": 2160
+// }
+
+export const getFilePreviewUrl = (fileId) =>
+  storage.getFilePreviewURL(storageId, fileId).toString()
+
+const uploadPostMedias = async (medias = [], option = {}) => {
+  const { logAction = true } = option
+
+  if (medias.length === 0) return []
 
   const currentAccount = await getAccount({ logAction: false })
   if (!currentAccount) {
     throw new Error('You need to sign in before uploading media')
   }
 
-  const uploadedUrls = await Promise.all(
-    medias.map(async (media, index) => {
-      if (!media?.uri) {
-        throw new Error(`Media at index ${index} is invalid`)
-      }
+  const uploadedUrls = []
 
-      const fileName = getPostMediaFileName(media, index)
-      if (!isAllowedPostMedia(media, fileName)) {
+  try {
+    for (const media of medias) {
+      const { mediaRefKey, type, asset } = media
+
+      const fileName = getPostMediaFileName(asset)
+      if (!isAllowedPostMedia(asset)) {
         throw new Error(
-          'Only jpg, jpeg, png, gif, mp4, mov, and m4v files are allowed'
+          'Only jpg, jpeg, png, mp4, mov, and m4v files are allowed'
         )
       }
-      const fileType = getPostMediaMimeType(media, fileName)
-      const fileSize = getPostMediaSize(media)
+      const fileType = getPostMediaMimeType(asset)
+      const fileSize = getPostMediaSize(asset)
 
       const uploadedFile = await storage.createFile({
         bucketId: storageId,
@@ -500,7 +485,7 @@ export const uploadPostMedias = async (medias = []) => {
           name: fileName,
           type: fileType,
           size: fileSize,
-          uri: media.uri
+          uri: asset.uri
         },
         permissions: [
           Permission.read(Role.any()),
@@ -509,124 +494,69 @@ export const uploadPostMedias = async (medias = []) => {
         ]
       })
 
-      const fileUrl = storage
-        .getFileViewURL(storageId, uploadedFile.$id)
-        .toString()
-      const normalizedType = String(fileType).toLowerCase().startsWith('image/')
-        ? 'image'
-        : String(fileType).toLowerCase().startsWith('video/')
-          ? 'video'
-          : 'file'
-
-      return {
+      uploadedUrls.push({
+        mediaRefKey,
         fileId: uploadedFile.$id,
-        url: fileUrl,
-        type: normalizedType,
+        type,
         mimeType: fileType
-      }
-    })
-  )
-
-  return uploadedUrls
-}
-
-export const submitPostForReview = async (
-  { title, contentRaw, topicId, medias = [] } = {},
-  options = {}
-) => {
-  const { logAction = true } = options
-  const normalizedTitle = trimText(title)
-  const normalizedContentRaw = normalizeContentRaw(contentRaw)
-  const normalizedTopicId = trimText(topicId)
-
-  if (!normalizedTopicId) {
-    throw new Error('Topic is required')
-  }
-  if (!normalizedTitle) {
-    throw new Error('Title is required')
-  }
-  if (!Array.isArray(normalizedContentRaw.blocks)) {
-    throw new Error('Content is invalid')
-  }
-
-  const hasTextBlock = normalizedContentRaw.blocks.some(
-    (block) => textBlockTypes.has(block.type) && getParagraphText(block.content)
-  )
-  const hasMediaBlock = normalizedContentRaw.blocks.some((block) =>
-    mediaBlockTypes.has(block.type)
-  )
-  if (!hasTextBlock && !hasMediaBlock) {
-    throw new Error('Content is required')
-  }
-
-  const normalizedMedias = Array.isArray(medias)
-    ? medias.map((media) => normalizeMediaUrl(media)).filter(Boolean)
-    : []
-
-  try {
-    const payload = await executePostsFunction(
-      {
-        title: normalizedTitle,
-        contentRaw: normalizedContentRaw,
-        topicId: normalizedTopicId,
-        medias: normalizedMedias
-      },
-      'POST',
-      '/',
-      { logInternal: false }
-    )
-    if (logAction) {
-      logAppwriteCall('posts.submitPostForReview', {
-        titleLength: normalizedTitle.length,
-        topicId: normalizedTopicId,
-        mediasQty: normalizedMedias.length,
-        ...getContentRawMeta(normalizedContentRaw),
-        hasPayload: Boolean(payload)
       })
     }
 
-    return payload
+    if (logAction) {
+      logAppwriteCall('posts.uploadPostMedias', {
+        length: uploadedUrls.length
+      })
+    }
+
+    return uploadedUrls
   } catch (error) {
-    throw new Error(error.message ?? 'Failed to submit post for review')
+    if (logAction) {
+      logAppwriteCall('posts.uploadPostMedias', {
+        error: error.message
+      })
+    }
+    await cleanupUploadedPostMedias(uploadedUrls)
+    throw new Error(error.message || 'Failed to upload media')
   }
 }
 
-export const createPostForReview = async ({
+export const submitPostForReview = async ({
   title,
   contentRaw,
   topicId,
   medias = []
-} = {}) => {
-  const safeMedias = Array.isArray(medias) ? medias : []
-  const mediaAssets = safeMedias.filter(
-    (media) =>
-      media &&
-      typeof media === 'object' &&
-      typeof media.uri === 'string' &&
-      !/^https?:\/\//.test(media.uri)
-  )
-  const mediaUrls = safeMedias
-    .map((media) => normalizeMediaUrl(media))
-    .filter(Boolean)
+}) => {
+  let uploadedMedias = []
+  try {
+    uploadedMedias = await uploadPostMedias(medias, {
+      logAction: false
+    })
 
-  const uploadedUrls =
-    mediaAssets.length > 0 ? await uploadPostMedias(mediaAssets) : []
-
-  const payload = await submitPostForReview(
-    {
-      title,
+    const contentRawWithMediaFileIds = applyUploadedMediaFileIds(
       contentRaw,
-      topicId,
-      medias: [...mediaUrls, ...uploadedUrls]
-    },
-    { logAction: false }
-  )
-  logAppwriteCall('posts.createPostForReview', {
-    mediasQty: safeMedias.length,
-    uploadedQty: uploadedUrls.length,
-    remoteUrlsQty: mediaUrls.length,
-    ...getContentRawMeta(contentRaw),
-    hasPayload: Boolean(payload)
-  })
-  return payload
+      uploadedMedias
+    )
+
+    const payload = await executePostsFunction(
+      {
+        title,
+        contentRaw: JSON.stringify(contentRawWithMediaFileIds),
+        topic: topicId
+      },
+      'POST',
+      '/create',
+      { logInternal: false }
+    )
+    logAppwriteCall('posts.submitPostForReview', {
+      message: payload.message
+    })
+
+    return payload.message
+  } catch (error) {
+    logAppwriteCall('posts.submitPostForReview', {
+      error: error.message
+    })
+    await cleanupUploadedPostMedias(uploadedMedias)
+    throw new Error('Failed to submit post for review')
+  }
 }

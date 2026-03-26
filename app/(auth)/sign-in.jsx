@@ -1,41 +1,28 @@
 import { Text, View, Image } from 'react-native'
 import { useRef, useState } from 'react'
-import { Link, useRouter } from 'expo-router'
+import { Link } from 'expo-router'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import Toast from 'react-native-toast-message'
 
 import { images } from '../../constants'
 import { getCurrentUser, signIn } from '../../lib/appwrite'
-import { useGlobalContext } from '../../context/GlobalProvider'
+import { useGlobalContext } from '../../hooks/GlobalProvider'
 import FormField from '../../components/FormField'
 import CustomButton from '../../components/CustomButton'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view'
-import useNetworkStatus from '../../hooks/useNetworkStatus'
 
 const SignIn = () => {
-  const router = useRouter()
   const emailRef = useRef(null)
   const passwordRef = useRef(null)
 
-  const { setUser, setIsLoggedIn } = useGlobalContext()
+  const { setServerUser, setIsLoggedIn } = useGlobalContext()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [form, setForm] = useState({
     email: '',
     password: ''
   })
-  const { isOnline, isCheckingConnection } = useNetworkStatus()
-  const isOffline = !isCheckingConnection && !isOnline
 
   const submit = async () => {
-    if (isOffline) {
-      Toast.show({
-        type: 'info',
-        text1: 'Offline',
-        text2: 'No internet connection. Please reconnect before signing in.'
-      })
-      return
-    }
-
     if (form.email === '' || form.password === '') {
       Toast.show({
         type: 'info',
@@ -51,13 +38,13 @@ const SignIn = () => {
 
       return
     }
+
     setIsSubmitting(true)
     try {
       await signIn(form.email, form.password)
-      const user = await getCurrentUser()
-      setUser(user)
-      setIsLoggedIn(true)
-      router.replace('/home')
+      const currentUser = await getCurrentUser()
+      setServerUser(currentUser)
+      setIsLoggedIn(Boolean(currentUser))
     } catch (error) {
       Toast.show({
         type: 'error',
@@ -87,14 +74,6 @@ const SignIn = () => {
               Log in to Aora
             </Text>
 
-            {isOffline ? (
-              <View className='mt-4 bg-red-500/10 border border-red-500 rounded-xl px-3 py-3'>
-                <Text className='text-red-200 text-xs font-psemibold'>
-                  You are offline. Sign in is disabled until internet
-                  reconnects.
-                </Text>
-              </View>
-            ) : null}
             <FormField
               ref={emailRef}
               title='Email'

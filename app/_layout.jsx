@@ -3,7 +3,7 @@ import '../assets/styles/global.css'
 import { useEffect } from 'react'
 import { SplashScreen, Stack } from 'expo-router'
 import { useFonts } from 'expo-font'
-import GlobalProvider from '../context/GlobalProvider'
+import GlobalProvider from '../hooks/GlobalProvider'
 
 import 'react-native-url-polyfill/auto' //SDK appwrite
 
@@ -45,6 +45,10 @@ const RootLayout = () => {
         <Stack.Screen name='(auth)' options={{ headerShown: false }} />
         <Stack.Screen name='(tabs)' options={{ headerShown: false }} />
         <Stack.Screen name='search/[query]' options={{ headerShown: false }} />
+        <Stack.Screen
+          name='moderation/[postId]'
+          options={{ headerShown: false }}
+        />
       </Stack>
       <GlobalToast />
     </GlobalProvider>

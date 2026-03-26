@@ -1,6 +1,6 @@
 import {
-  ActivityIndicator,
   Image,
+  RefreshControl,
   ScrollView,
   Text,
   TextInput,
@@ -10,102 +10,61 @@ import {
 import * as ImagePicker from 'expo-image-picker'
 import { useEffect, useState } from 'react'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
-import { router } from 'expo-router'
 import Toast from 'react-native-toast-message'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view'
 import { Ionicons } from '@expo/vector-icons'
 import { VideoView, useVideoPlayer } from 'expo-video'
 
 import CustomButton from '../../components/CustomButton'
+import HelpPopover from '../../components/HelpPopover'
 import RichTextBlockEditor from '../../components/RichTextBlockEditor'
+import { getTopics, submitPostForReview } from '../../lib/appwrite'
+import useAppwrite from '../../lib/useAppwrite'
+import { useTopic } from '../../hooks/useTopic'
 import {
-  getTopics,
-  submitPostForReview,
-  uploadPostMedias
-} from '../../lib/appwrite'
+  BLOCK_TYPE_OPTIONS,
+  buildRawContentSubmitPayload,
+  createTextSegment,
+  getBlockTypeIcon,
+  getBlockTypeLabel,
+  getBlockTypePlaceholder,
+  parseContentRaw,
+  sanitizeSegments
+} from '../../utils/contentRaw'
 
-const BLOCK_TYPE_OPTIONS = [
-  { key: 'paragraph', label: 'Paragraph' },
-  { key: 'quote', label: 'Quote' },
-  { key: 'image', label: 'Image' },
-  { key: 'video', label: 'Video' },
-  { key: 'code', label: 'Code' }
-]
-
-const TEXT_BLOCK_TYPES = new Set(['paragraph', 'quote', 'code'])
-const MEDIA_BLOCK_TYPES = new Set(['image', 'video'])
-
-const createSegmentStyle = (style = {}) => ({
-  bold: !!style.bold,
-  italic: !!style.italic,
-  color:
-    typeof style.color === 'string' && style.color.trim()
-      ? style.color.trim()
-      : 'default'
-})
-
-const createTextSegment = (text = '', style = {}) => ({
-  text: `${text ?? ''}`,
-  ...createSegmentStyle(style)
-})
-
-const areSegmentStylesEqual = (left = {}, right = {}) =>
-  !!left.bold === !!right.bold &&
-  !!left.italic === !!right.italic &&
-  (typeof left.color === 'string' && left.color.trim()
-    ? left.color.trim()
-    : 'default') ===
-    (typeof right.color === 'string' && right.color.trim()
-      ? right.color.trim()
-      : 'default')
-
-const normalizeSegments = (segments = []) => {
-  const compacted = (Array.isArray(segments) ? segments : [])
-    .map((segment) =>
-      createTextSegment(segment?.text, createSegmentStyle(segment || {}))
-    )
-    .filter((segment) => segment.text.length)
-
-  if (!compacted.length) return [createTextSegment('')]
-
-  return compacted.reduce((result, segment) => {
-    const previous = result[result.length - 1]
-    if (previous && areSegmentStylesEqual(previous, segment)) {
-      previous.text += segment.text
-      return result
-    }
-    result.push({ ...segment })
-    return result
-  }, [])
-}
+// Draft for big brain
+// {
+//   "blocks":
+//     [
+//       {
+//         "type":"image",
+//         "fileId":"69b036c50018c128b472"},
+//       {
+//         "type":"video",
+//         "fileId":"69b036c60014e484c6cb"
+//       },
+//       {
+//         "type":"paragraph",
+//         "content":
+//         [
+//           {
+//             "text":"Then video",
+//             "bold":false,
+//             "italic":false,
+//             "color":"default"
+//           }
+//         ]
+//       }
+//     ]
+// }
 
 const createBlock = (type = 'paragraph') => ({
   id: `b-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
   type,
-  content: TEXT_BLOCK_TYPES.has(type) ? [createTextSegment('')] : [],
+  content: type === 'paragraph' ? [createTextSegment('')] : [],
   image: null,
   video: null
 })
-
-const getBlockTypeLabel = (type = '') =>
-  BLOCK_TYPE_OPTIONS.find((option) => option.key === type)?.label ?? 'Paragraph'
-
-const BLOCK_TYPE_ICON_MAP = Object.freeze({
-  paragraph: 'document-text-outline',
-  quote: 'chatbubble-ellipses-outline',
-  image: 'image-outline',
-  video: 'videocam-outline',
-  code: 'code-slash-outline'
-})
-
-const getBlockTypeIconName = (type = 'paragraph') =>
-  BLOCK_TYPE_ICON_MAP[type] ?? BLOCK_TYPE_ICON_MAP.paragraph
-
-const getTextBlockPlaceholder = (type = 'paragraph') => {
-  if (type === 'quote') return 'Write quote...'
-  if (type === 'code') return 'Write code snippet...'
-  return 'Write paragraph...'
-}
 
 const CreateVideoPreview = ({ uri }) => {
   const videoSource = uri ?? null
@@ -133,81 +92,62 @@ const CreateVideoPreview = ({ uri }) => {
 
 const Create = () => {
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isTopicsLoading, setIsTopicsLoading] = useState(true)
-  const [topics, setTopics] = useState([])
-  const [selectedTopicId, setSelectedTopicId] = useState('')
-  const [isTopicDropdownOpen, setIsTopicDropdownOpen] = useState(false)
-  const [form, setForm] = useState({
-    title: ''
-  })
-  const [blocks, setBlocks] = useState(() => [createBlock('paragraph')])
-  const [activeBlockId, setActiveBlockId] = useState('')
-  const [activeTypeMenuId, setActiveTypeMenuId] = useState(null)
+  const {
+    data: serverTopics,
+    isLoading: isTopicsLoading,
+    refetch: refetchTopics
+  } = useAppwrite(getTopics)
+  const { localTopics } = useTopic(serverTopics)
 
-  const selectedTopic =
-    topics.find((topic) => topic.$id === selectedTopicId) ?? topics[0]
+  const [isTopicLoading, setIsTopicLoading] = useState(false)
+  const [isTopicDesVisible, setIsTopicDesVisible] = useState(false)
+  const [isTopicDropdownOpen, setIsTopicDropdownOpen] = useState(false)
+
+  const [localPostTitle, setLocalPostTitle] = useState('')
+  const [localBlocks, setLocalBlocks] = useState(() => [
+    createBlock('paragraph')
+  ])
+
+  const [activeBlockId, setActiveBlockId] = useState(null)
+  const [activeTypeMenuId, setActiveTypeMenuId] = useState(null)
+  const [selectedTopic, setSelectedTopic] = useState(null)
 
   useEffect(() => {
-    if (!blocks.length) return
-    const hasActiveBlock = blocks.some((block) => block.id === activeBlockId)
+    setSelectedTopic(localTopics[0] ?? null)
+  }, [localTopics])
+
+  useEffect(() => {
+    if (!localBlocks.length) return
+    const hasActiveBlock = localBlocks.some(
+      (block) => block.id === activeBlockId
+    )
     if (hasActiveBlock) return
 
-    const firstTextBlock = blocks.find((block) =>
-      TEXT_BLOCK_TYPES.has(block.type)
-    )
-    setActiveBlockId((firstTextBlock ?? blocks[0]).id)
-  }, [activeBlockId, blocks])
+    setActiveBlockId(localBlocks[0].id ?? null)
+  }, [activeBlockId, localBlocks])
 
   useEffect(() => {
-    let mounted = true
+    if (!isTopicDropdownOpen) return
+    setIsTopicDesVisible(false)
+  }, [isTopicDropdownOpen])
 
-    const fetchTopics = async () => {
-      setIsTopicsLoading(true)
-      try {
-        const topicRows = await getTopics()
-        if (!mounted) return
+  const toggleTopicDropdown = () => {
+    setIsTopicDesVisible(false)
+    setIsTopicDropdownOpen((current) => !current)
+  }
 
-        const normalizedTopics = (
-          Array.isArray(topicRows) ? topicRows : []
-        ).map((topic = {}) => ({
-          ...topic,
-          $id: `${topic?.$id ?? ''}`,
-          name: `${topic?.name ?? ''}`.trim(),
-          description: `${topic?.description ?? ''}`.trim(),
-          icon: `${topic?.icon ?? ''}`.trim()
-        }))
+  const handleSelectTopic = (topic) => {
+    setSelectedTopic(topic)
+    setIsTopicDropdownOpen(false)
+    setIsTopicDesVisible(false)
+  }
 
-        setTopics(normalizedTopics)
-        setSelectedTopicId((current) =>
-          normalizedTopics.some((topic) => topic.$id === current)
-            ? current
-            : (normalizedTopics[0]?.$id ?? '')
-        )
-        setIsTopicDropdownOpen(false)
-      } catch (error) {
-        if (!mounted) return
-        setTopics([])
-        setSelectedTopicId('')
-        setIsTopicDropdownOpen(false)
-        Toast.show({
-          type: 'error',
-          text1: 'Error',
-          text2: error.message
-        })
-      } finally {
-        if (mounted) setIsTopicsLoading(false)
-      }
-    }
-
-    fetchTopics()
-
-    return () => {
-      mounted = false
-    }
-  }, [])
+  const toggleTopicDescription = () => {
+    setIsTopicDesVisible((current) => !current)
+  }
 
   const updateBlock = (blockId, updater) => {
-    setBlocks((current) =>
+    setLocalBlocks((current) =>
       current.map((block) => {
         if (block.id !== blockId) return block
         const nextBlock = updater(block)
@@ -218,7 +158,7 @@ const Create = () => {
 
   const insertBlockAtIndex = (insertIndex) => {
     const newBlock = createBlock('paragraph')
-    setBlocks((current) => {
+    setLocalBlocks((current) => {
       const safeIndex = Math.max(0, Math.min(insertIndex, current.length))
       const nextBlocks = [...current]
       nextBlocks.splice(safeIndex, 0, newBlock)
@@ -229,11 +169,11 @@ const Create = () => {
   }
 
   const addBlockAtEnd = () => {
-    insertBlockAtIndex(blocks.length)
+    insertBlockAtIndex(localBlocks.length)
   }
 
   const removeBlock = (blockId) => {
-    setBlocks((current) => {
+    setLocalBlocks((current) => {
       if (current.length === 1) {
         const resetBlock = createBlock('paragraph')
         setActiveBlockId(resetBlock.id)
@@ -241,6 +181,7 @@ const Create = () => {
       }
       return current.filter((block) => block.id !== blockId)
     })
+    setActiveBlockId(localBlocks[localBlocks.length - 2]?.id ?? null)
     setActiveTypeMenuId((current) => (current === blockId ? null : current))
   }
 
@@ -250,7 +191,7 @@ const Create = () => {
     updateBlock(blockId, (block) => {
       if (block.type === nextType) return block
 
-      if (MEDIA_BLOCK_TYPES.has(nextType)) {
+      if (nextType === 'image' || nextType === 'video') {
         return {
           ...block,
           type: nextType,
@@ -263,9 +204,10 @@ const Create = () => {
       return {
         ...block,
         type: nextType,
-        content: MEDIA_BLOCK_TYPES.has(block.type)
-          ? [createTextSegment('')]
-          : normalizeSegments(block.content),
+        content:
+          nextType === 'paragraph'
+            ? [createTextSegment('')]
+            : sanitizeSegments(block.content),
         image: null,
         video: null
       }
@@ -275,12 +217,21 @@ const Create = () => {
     setActiveTypeMenuId(null)
   }
 
+  const updateBlockPosition = (fromIndex, toIndex) => {
+    setLocalBlocks((current) => {
+      const nextBlocks = [...current]
+      const [movedBlock] = nextBlocks.splice(fromIndex, 1)
+      nextBlocks.splice(toIndex, 0, movedBlock)
+      return nextBlocks
+    })
+  }
+
   const onTextBlockChange = (blockId, nextContent = []) => {
     updateBlock(blockId, (block) => {
-      if (!TEXT_BLOCK_TYPES.has(block.type)) return block
+      if (!(block.type === 'paragraph')) return block
       return {
         ...block,
-        content: normalizeSegments(nextContent)
+        content: sanitizeSegments(nextContent)
       }
     })
     setActiveBlockId(blockId)
@@ -289,6 +240,7 @@ const Create = () => {
   const pickImageForBlock = async (blockId) => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
+      allowsEditing: true,
       quality: 1,
       allowsMultipleSelection: false
     })
@@ -330,7 +282,7 @@ const Create = () => {
       Toast.show({
         type: 'error',
         text1: 'Error',
-        text2: error?.message || 'Failed to select video'
+        text2: error.message
       })
     }
   }
@@ -342,102 +294,67 @@ const Create = () => {
     }))
   }
 
-  const buildRawContentBlocks = (uploadedMediasByBlockId = new Map()) => {
-    const blocksPayload = blocks
-      .map((block) => {
-        if (TEXT_BLOCK_TYPES.has(block.type)) {
-          const content = normalizeSegments(block.content).filter(
-            (segment) => segment.text
-          )
-          const text = content.map((segment) => segment.text).join('')
-          if (!text.trim()) return null
-          return {
-            type: block.type,
-            content
-          }
-        }
-
-        if (block.type === 'image') {
-          const uploaded = uploadedMediasByBlockId.get(block.id)
-          if (!uploaded?.fileId) return null
-          return {
-            type: 'image',
-            fileId: uploaded.fileId
-          }
-        }
-
-        if (block.type === 'video') {
-          const uploaded = uploadedMediasByBlockId.get(block.id)
-          if (!uploaded?.fileId) return null
-          return {
-            type: 'video',
-            fileId: uploaded.fileId
-          }
-        }
-
-        return null
-      })
-      .filter(Boolean)
-
-    return { blocks: blocksPayload }
-  }
-
   const submit = async () => {
-    const topicId = selectedTopicId.trim()
-    const title = form.title.trim()
+    const formattedTitle = localPostTitle.trim()
 
-    if (!topicId) {
+    if (formattedTitle !== localPostTitle) {
+      Toast.show({
+        type: 'info',
+        text1: 'Formatted value',
+        text2: 'Title spacing has been cleaned.'
+      })
+      setLocalPostTitle(formattedTitle)
+    }
+
+    if (!formattedTitle) {
       Toast.show({
         type: 'error',
-        text1: 'Topic is required'
+        text1: 'Invalid format',
+        text2: 'Title is required'
       })
       return
     }
-    if (!title) {
+
+    const hasWhitespaceOnlyTextBlock = localBlocks.some((block) => {
+      if (block.type !== 'paragraph') return false
+      const segments = sanitizeSegments(block.content)
+      const text = segments.map((segment) => segment.text).join('')
+      return text.length === 0 || text.trim() === ''
+    })
+
+    if (hasWhitespaceOnlyTextBlock) {
       Toast.show({
         type: 'error',
-        text1: 'Title is required'
+        text1: 'Invalid format',
+        text2: 'Text blocks cannot contain only whitespace.'
       })
       return
     }
 
     setIsSubmitting(true)
     try {
-      const mediaBlocks = blocks.filter(
-        (block) =>
-          (block.type === 'image' && block.image?.uri) ||
-          (block.type === 'video' && block.video?.uri)
+      const { contentRaw, mediaQueue } = buildRawContentSubmitPayload([
+        ...localBlocks
+      ])
+      const contentRawParsed = parseContentRaw(contentRaw)
+      const hasParagraphBlock = contentRawParsed.blocks.some(
+        (block) => block.type === 'paragraph'
       )
-      const uploadedMedias =
-        mediaBlocks.length > 0
-          ? await uploadPostMedias(
-              mediaBlocks.map((block) =>
-                block.type === 'video' ? block.video : block.image
-              )
-            )
-          : []
 
-      const uploadedMediasByBlockId = new Map(
-        mediaBlocks.map((block, index) => [block.id, uploadedMedias[index]])
-      )
-      const contentRaw = buildRawContentBlocks(uploadedMediasByBlockId)
-
-      if (!contentRaw.blocks.length) {
+      if (!hasParagraphBlock) {
         Toast.show({
           type: 'error',
           text1: 'Content is required',
-          text2: 'Write at least one block or add an image/video block.'
+          text2: 'Write at least one paragraph before submitting.'
         })
         return
       }
 
-      const mediaUrls = uploadedMedias.map((media) => media.url).filter(Boolean)
-
       await submitPostForReview({
-        title,
+        title: formattedTitle,
         contentRaw,
-        topicId,
-        medias: mediaUrls
+        topicId: selectedTopic.$id,
+        medias: mediaQueue
       })
 
       Toast.show({
@@ -447,15 +364,13 @@ const Create = () => {
       })
 
       const resetBlock = createBlock('paragraph')
-      setSelectedTopicId(topics[0]?.$id ?? '')
+      setSelectedTopic(localTopics[0])
       setIsTopicDropdownOpen(false)
-      setBlocks([resetBlock])
+      setIsTopicDesVisible(false)
+      setLocalBlocks([resetBlock])
       setActiveBlockId(resetBlock.id)
       setActiveTypeMenuId(null)
-      setForm({
-        title: ''
-      })
-      router.push('/home')
+      setLocalPostTitle('')
     } catch (error) {
       Toast.show({
         type: 'error',
@@ -465,6 +380,11 @@ const Create = () => {
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  const onRefresh = () => {
+    setIsTopicLoading(true)
+    refetchTopics().finally(() => setIsTopicLoading(false))
   }
 
   return (
@@ -478,105 +398,89 @@ const Create = () => {
           }}
           enableOnAndroid={true}
           enableResetScrollToCoords={false}
-          extraScrollHeight={80}
           keyboardOpeningTime={0}
           keyboardShouldPersistTaps='handled'
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl refreshing={isTopicLoading} onRefresh={onRefresh} />
+          }
         >
-          <View className='rounded-3xl border border-black-200 bg-black-100 px-5 py-5'>
-            <View className='flex-row items-center justify-between'>
-              <View className='flex-row items-center flex-1 mr-3'>
-                <View className='w-10 h-10 rounded-2xl bg-secondary items-center justify-center mr-3'>
-                  <Ionicons name='create-outline' size={19} color='#161622' />
-                </View>
-                <View className='flex-1'>
-                  <Text className='text-2xl text-white font-psemibold'>
-                    Create Post
-                  </Text>
-                  <Text className='text-xs text-gray-100 font-pregular mt-1'>
-                    Draft with blocks and submit for moderation.
-                  </Text>
-                </View>
-              </View>
-              <View className='px-3 py-1 rounded-full bg-primary border border-black-200'>
-                <Text className='text-[11px] text-secondary font-psemibold'>
-                  {blocks.length} blocks
-                </Text>
-              </View>
+          <View className='flex-row items-end px-3 pb-2'>
+            <View className='w-10 h-10 rounded-xl bg-secondary items-center justify-center mr-3'>
+              <Ionicons name='create-outline' size={19} color='#161622' />
             </View>
+            <Text className='text-2xl text-white font-psemibold underline'>
+              Create Post
+            </Text>
           </View>
 
-          <View className='mt-6 rounded-3xl border border-black-200 bg-black-100 px-4 py-4'>
-            <View className='flex-row items-center justify-between mb-3'>
-              <Text className='text-base text-white font-psemibold'>Topic</Text>
-              <View className='w-7 h-7 rounded-lg bg-black-200 items-center justify-center'>
+          <View className='mt-3 rounded-3xl border border-black-200 bg-black-100 px-4 py-4'>
+            <View className='flex-row items-center mb-2'>
+              <View className='w-7 h-7 rounded-lg bg-black-200 items-center justify-center mr-2'>
                 <Ionicons name='pricetags-outline' size={15} color='#CDCDE0' />
               </View>
+              <Text className='text-base text-white font-psemibold'>Topic</Text>
             </View>
             {isTopicsLoading ? (
-              <View className='w-full h-14 px-4 rounded-2xl bg-primary border border-black-200 flex-row items-center'>
-                <ActivityIndicator size='small' color='#CDCDE0' />
-                <Text className='text-sm text-gray-100 font-pmedium ml-2'>
-                  Loading topics...
-                </Text>
-              </View>
-            ) : null}
-
-            {!isTopicsLoading && topics.length === 0 ? (
-              <View className='w-full h-14 px-4 rounded-2xl bg-primary border border-black-200 justify-center'>
-                <Text className='text-sm text-gray-100 font-pmedium'>
-                  No topic available
-                </Text>
-              </View>
-            ) : null}
-
-            {!isTopicsLoading && topics.length > 0 ? (
               <View className='w-full'>
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  onPress={() => setIsTopicDropdownOpen((current) => !current)}
-                  className={`w-full h-14 px-4 rounded-2xl border flex-row items-center justify-between ${
-                    isTopicDropdownOpen
-                      ? 'bg-primary border-secondary'
-                      : 'bg-primary border-black-200'
-                  }`}
-                >
-                  <View className='flex-row items-center flex-1 mr-3'>
-                    <Ionicons
-                      name={selectedTopic?.icon}
-                      size={20}
-                      color={isTopicDropdownOpen ? '#FFA001' : '#CDCDE0'}
-                    />
-                    <View className='ml-3 flex-1'>
-                      <Text
-                        className='text-sm text-white font-psemibold'
-                        numberOfLines={1}
-                      >
-                        {selectedTopic?.name || 'Select topic'}
-                      </Text>
+                <View className='w-full h-14 rounded-2xl bg-black-200 mb-2' />
+                <View className='w-2/3 h-4 rounded-lg bg-black-200' />
+              </View>
+            ) : (
+              <View className='w-full'>
+                <View className='w-full flex-row items-start'>
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={toggleTopicDropdown}
+                    className={`flex-1 py-3 px-4 rounded-2xl border flex-row items-center justify-between ${
+                      isTopicDropdownOpen
+                        ? 'bg-primary border-secondary'
+                        : 'bg-primary border-black-200'
+                    }`}
+                  >
+                    <View className='flex-row items-center flex-1 mr-3'>
+                      <Ionicons
+                        name={selectedTopic?.icon}
+                        size={20}
+                        color={isTopicDropdownOpen ? '#FFA001' : '#CDCDE0'}
+                      />
+                      <View className='ml-3 flex-1'>
+                        <Text
+                          className='text-sm text-white font-psemibold'
+                          numberOfLines={1}
+                        >
+                          {selectedTopic?.name}
+                        </Text>
+                      </View>
                     </View>
+                    <Ionicons
+                      name={isTopicDropdownOpen ? 'chevron-up' : 'chevron-down'}
+                      size={18}
+                      color='#CDCDE0'
+                    />
+                  </TouchableOpacity>
+
+                  <View className='ml-2'>
+                    <HelpPopover
+                      disabled={!selectedTopic?.description}
+                      message={selectedTopic?.description}
+                      onToggle={toggleTopicDescription}
+                      visible={isTopicDesVisible}
+                    />
                   </View>
-                  <Ionicons
-                    name={isTopicDropdownOpen ? 'chevron-up' : 'chevron-down'}
-                    size={18}
-                    color='#CDCDE0'
-                  />
-                </TouchableOpacity>
+                </View>
 
                 {isTopicDropdownOpen ? (
                   <View className='w-full mt-2 rounded-2xl border border-black-200 bg-primary max-h-56 overflow-hidden'>
                     <ScrollView nestedScrollEnabled>
-                      {topics.map((topic, index) => {
-                        const isSelected = topic.$id === selectedTopicId
-                        const isLast = index === topics.length - 1
+                      {localTopics.map((topic, index) => {
+                        const isSelected = topic.$id === selectedTopic?.$id
+                        const isLast = index === localTopics.length - 1
                         return (
                           <TouchableOpacity
                             key={topic.$id}
                             activeOpacity={0.7}
-                            onPress={() => {
-                              setSelectedTopicId(topic.$id)
-                              setIsTopicDropdownOpen(false)
-                            }}
+                            onPress={() => handleSelectTopic(topic)}
                             className={`px-4 py-3 ${!isLast ? 'border-b border-black-200' : ''} ${isSelected ? 'bg-black-200' : 'bg-primary'}`}
                           >
                             <View className='flex-row items-center justify-between'>
@@ -595,7 +499,7 @@ const Create = () => {
                                     }`}
                                     numberOfLines={1}
                                   >
-                                    {topic.name || 'Unnamed topic'}
+                                    {topic.name}
                                   </Text>
                                 </View>
                               </View>
@@ -614,51 +518,46 @@ const Create = () => {
                   </View>
                 ) : null}
               </View>
-            ) : null}
-            {!isTopicsLoading &&
-            topics.length > 0 &&
-            selectedTopic &&
-            selectedTopic.description ? (
-              <View className='mt-3 rounded-2xl bg-primary border border-black-200 px-3 py-2.5'>
-                <Text
-                  className='text-xs text-gray-100 leading-5'
-                  numberOfLines={3}
-                >
-                  {selectedTopic.description}
-                </Text>
-              </View>
-            ) : null}
+            )}
           </View>
 
-          <View className='mt-6 rounded-3xl border border-black-200 bg-black-100 p-4'>
-            <View className='flex-row items-center mb-2'>
-              <View className='w-7 h-7 rounded-lg bg-black-200 items-center justify-center mr-2'>
-                <Ionicons name='text-outline' size={14} color='#CDCDE0' />
+          <View className='mt-3 rounded-3xl border border-black-200 bg-black-100 p-4'>
+            <View className='flex-row justify-between items-center'>
+              <View className='flex-row items-center'>
+                <View className='w-7 h-7 rounded-lg bg-black-200 items-center justify-center mr-2'>
+                  <Ionicons name='text-outline' size={14} color='#CDCDE0' />
+                </View>
+                <Text className='text-base text-white font-psemibold'>
+                  Title
+                </Text>
               </View>
-              <Text className='text-base text-white font-psemibold'>Title</Text>
+              <Text className='text-xs text-gray-100 font-pmedium'>
+                {localPostTitle.length} chars
+              </Text>
             </View>
             <View className='rounded-2xl border border-black-200 bg-primary mt-2'>
               <TextInput
-                className='text-white px-4 py-4 font-psemibold text-base'
-                value={form.title}
+                className='text-white px-4 py-3 font-psemibold text-base'
+                value={localPostTitle}
                 placeholder='Enter title here'
                 placeholderTextColor='#7B7B8B'
-                onChangeText={(value) =>
-                  setForm((current) => ({ ...current, title: value }))
-                }
+                onChangeText={(value) => setLocalPostTitle(value)}
+                onBlur={() => {
+                  const formattedTitle = localPostTitle.trim()
+                  if (formattedTitle === localPostTitle) return
+
+                  Toast.show({
+                    type: 'info',
+                    text1: 'Formatted value',
+                    text2: 'Title spacing has been cleaned.'
+                  })
+                  setLocalPostTitle(formattedTitle)
+                }}
               />
-            </View>
-            <View className='flex-row items-center justify-between mt-2'>
-              <Text className='text-xs text-gray-100'>
-                Keep it concise and specific.
-              </Text>
-              <Text className='text-xs text-gray-100 font-pmedium'>
-                {form.title.trim().length} chars
-              </Text>
             </View>
           </View>
 
-          <View className='mt-5 rounded-3xl border border-black-200 bg-black-100 p-4'>
+          <View className='mt-3 rounded-3xl border border-black-200 bg-black-100 p-4'>
             <View className='flex-row items-center justify-between'>
               <View className='flex-row items-center'>
                 <View className='w-7 h-7 rounded-lg bg-black-200 items-center justify-center mr-2'>
@@ -669,15 +568,12 @@ const Create = () => {
                 </Text>
               </View>
               <Text className='text-xs text-gray-100 font-pmedium'>
-                {blocks.length}
+                {localBlocks.length}
               </Text>
             </View>
-            <Text className='text-xs text-gray-100 mt-1'>
-              Use the inline toolbar in each text block to style content.
-            </Text>
 
             <View className='mt-4'>
-              {blocks.map((block, index) => {
+              {localBlocks.map((block, index) => {
                 return (
                   <View
                     key={block.id}
@@ -688,10 +584,10 @@ const Create = () => {
                     } bg-primary`}
                   >
                     <View className='flex-row items-center justify-between px-3 py-3 border-b border-black-200'>
-                      <View className='flex-row items-center flex-1 mr-3'>
+                      <View className='flex-row items-center mr-3'>
                         <View className='w-7 h-7 rounded-lg bg-black-200 items-center justify-center mr-2'>
                           <Ionicons
-                            name={getBlockTypeIconName(block.type)}
+                            name={getBlockTypeIcon(block.type)}
                             size={14}
                             color='#CDCDE0'
                           />
@@ -714,11 +610,47 @@ const Create = () => {
                           </Text>
                         </TouchableOpacity>
                       </View>
+
+                      {/* Move btns */}
                       <TouchableOpacity
-                        activeOpacity={0.7}
+                        disabled={index === 0}
+                        onPress={() => updateBlockPosition(index, index - 1)}
+                        className={`px-2 py-1.5 rounded-full border border-black-200 bg-black-200 mr-2 ${
+                          index === 0 ? 'opacity-50' : ''
+                        }`}
+                      >
+                        <Ionicons
+                          name='arrow-up'
+                          size={12}
+                          color={index === 0 ? '#7B7B8B' : '#FFFFFF'}
+                        />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        disabled={index === localBlocks.length - 1}
+                        onPress={() => updateBlockPosition(index, index + 1)}
+                        className={`px-2 py-1.5 rounded-full border border-black-200 bg-black-200 mr-2 ${
+                          index === localBlocks.length - 1 ? 'opacity-50' : ''
+                        }`}
+                      >
+                        <Ionicons
+                          name='arrow-down'
+                          size={12}
+                          color={
+                            index === localBlocks.length - 1
+                              ? '#7B7B8B'
+                              : '#FFFFFF'
+                          }
+                        />
+                      </TouchableOpacity>
+
+                      {/* Remove btn */}
+                      <TouchableOpacity
+                        disabled={localBlocks.length <= 1}
                         onPress={() => removeBlock(block.id)}
                       >
-                        <Text className='text-xs text-secondary font-pmedium'>
+                        <Text
+                          className={`text-xs text-secondary font-pmedium ${localBlocks.length <= 1 ? 'opacity-50' : ''}`}
+                        >
                           Remove
                         </Text>
                       </TouchableOpacity>
@@ -759,13 +691,13 @@ const Create = () => {
                         {block.image?.uri ? (
                           <Image
                             source={{ uri: block.image.uri }}
-                            className='w-full h-48 rounded-xl'
+                            className='w-full h-80 rounded-xl'
                             resizeMode='cover'
                           />
                         ) : (
-                          <View className='w-full h-32 rounded-xl border border-dashed border-black-200 bg-black-200 justify-center items-center'>
+                          <View className='w-full h-80 rounded-xl border border-dashed border-black-200 bg-black-200 justify-center items-center'>
                             <Text className='text-xs text-gray-100'>
-                              No image selected
+                              No picture selected
                             </Text>
                           </View>
                         )}
@@ -778,8 +710,8 @@ const Create = () => {
                           >
                             <Text className='text-xs text-white font-pmedium'>
                               {block.image?.uri
-                                ? 'Replace image'
-                                : 'Choose image'}
+                                ? 'Replace picture'
+                                : 'Choose picture'}
                             </Text>
                           </TouchableOpacity>
                           {block.image?.uri ? (
@@ -789,7 +721,7 @@ const Create = () => {
                               className='px-3 py-2 rounded-full border border-black-200 bg-black-200'
                             >
                               <Text className='text-xs text-secondary font-pmedium'>
-                                Remove image
+                                Remove picture
                               </Text>
                             </TouchableOpacity>
                           ) : null}
@@ -810,7 +742,7 @@ const Create = () => {
                             </Text>
                           </View>
                         ) : (
-                          <View className='w-full h-32 rounded-xl border border-dashed border-black-200 bg-black-200 justify-center items-center'>
+                          <View className='w-full h-80 rounded-xl border border-dashed border-black-200 bg-black-200 justify-center items-center'>
                             <Text className='text-xs text-gray-100'>
                               No video selected
                             </Text>
@@ -844,19 +776,10 @@ const Create = () => {
                       </View>
                     ) : (
                       <View className='px-3 pt-3 pb-3'>
-                        <View
-                          className={`border rounded-xl ${
-                            block.type === 'quote'
-                              ? 'border-secondary bg-black-200'
-                              : block.type === 'code'
-                                ? 'border-black-200 bg-black-200'
-                                : 'border-black-200 bg-black-100'
-                          }`}
-                        >
+                        <View className='border rounded-xl border-black-200 bg-black-100'>
                           <RichTextBlockEditor
                             value={block.content}
-                            type={block.type}
-                            placeholder={getTextBlockPlaceholder(block.type)}
+                            placeholder={getBlockTypePlaceholder(block.type)}
                             onFocus={() => setActiveBlockId(block.id)}
                             onChange={(nextContent) =>
                               onTextBlockChange(block.id, nextContent)
@@ -882,7 +805,7 @@ const Create = () => {
             </View>
           </View>
 
-          <View className='mt-6 rounded-3xl border border-black-200 bg-black-100 p-4'>
+          <View className='mt-3 rounded-3xl border border-black-200 bg-black-100 px-4 py-4'>
             <View className='flex-row items-start'>
               <View className='w-7 h-7 rounded-lg bg-black-200 items-center justify-center mr-2 mt-0.5'>
                 <Ionicons
@@ -900,7 +823,7 @@ const Create = () => {
             <CustomButton
               title='Submit For Review'
               handlePress={submit}
-              containerStyles='mt-4'
+              containerStyles='mt-2'
               isLoading={isSubmitting}
             />
           </View>

@@ -1,176 +1,97 @@
 import {
-  ActivityIndicator,
-  Animated,
   FlatList,
   Image,
-  Modal,
   Pressable,
   RefreshControl,
   Text,
-  TextInput,
   TouchableOpacity,
   View
 } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
-import { useRouter } from 'expo-router'
-import * as ImagePicker from 'expo-image-picker'
+import { router } from 'expo-router'
 import Feather from '@expo/vector-icons/Feather'
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 
-import { icons, images } from '../../constants'
+import { icons } from '../../constants'
 
 import EmptyState from '../../components/EmptyState'
 import PostCard from '../../components/PostCard'
 import CustomButton from '../../components/CustomButton'
 import ProfileEditModal from '../../components/ProfileEditModal'
+import ProfileAvatarModal from '../../components/ProfileAvatarModal'
+import ProfileRoleInfoCard from '../../components/ProfileRoleInfoCard'
 
 import {
+  deletePost,
   getCurrentUser,
   getPostsInProfile,
   signOut,
   updateProfile
 } from '../../lib/appwrite'
-import useAppwrite from '../../lib/useAppwrite'
-import { useGlobalContext } from '../../context/GlobalProvider'
+import { useGlobalContext } from '../../hooks/GlobalProvider'
 import Toast from 'react-native-toast-message'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { setStringAsync } from 'expo-clipboard'
-import useNetworkStatus from '../../hooks/useNetworkStatus'
-
-const isHttpUrl = (value = '') => /^https?:\/\/\S+$/i.test(value.trim())
+import usePostVote from '../../hooks/usePostVote'
+import useAppwrite from '../../lib/useAppwrite'
 
 const Profile = () => {
-  const router = useRouter()
-  const { user, setUser, setIsLoggedIn } = useGlobalContext()
-  const { data: posts, refetch: refetchPosts } = useAppwrite(
-    () => (user?.$id ? getPostsInProfile(user.$id) : Promise.resolve([])),
+  const { serverUser, setServerUser, setIsLoggedIn } = useGlobalContext()
+  const { error: profileError, refetch: refetchProfileData } = useAppwrite(
+    () => getCurrentUser(),
     {
-      autoFetch: Boolean(user?.$id),
-      deps: [user?.$id]
+      autoFetch: false,
+      initialData: null
     }
   )
+  const {
+    data: serverPosts,
+    error: serverPostsError,
+    isLoading: isPostsLoading,
+    refetch: refetchPosts
+  } = useAppwrite(() => getPostsInProfile(serverUser.$id, 3, 0))
 
-  const { isOnline, isCheckingConnection } = useNetworkStatus()
-  const isOffline = !isCheckingConnection && !isOnline
+  const { localPosts, handleVotePost } = usePostVote(serverPosts)
 
   const [isRefreshingProfile, setIsRefreshingProfile] = useState(false)
   const [isRefreshingPosts, setIsRefreshingPosts] = useState(false)
-  const [avatarModalVisible, setAvatarModalVisible] = useState(false)
-  const [avatarViewerVisible, setAvatarViewerVisible] = useState(false)
-  const [avatarUrlModalVisible, setAvatarUrlModalVisible] = useState(false)
-  const [avatarUrlInput, setAvatarUrlInput] = useState('')
-  const [isAvatarUpdating, setIsAvatarUpdating] = useState(false)
+
   const [isEditProfileVisible, setIsEditProfileVisible] = useState(false)
+  const [deletingPostId, setDeletingPostId] = useState(null)
+  const [pendingDeletedPostIds, setPendingDeletedPostIds] = useState(
+    () => new Set()
+  )
   const [submittingProfileField, setSubmittingProfileField] = useState(null)
-  const [roleInfoStep, setRoleInfoStep] = useState(0)
-  const roleInfoOpacity = useRef(new Animated.Value(1)).current
-  const roleInfoTranslateY = useRef(new Animated.Value(0)).current
-  const isRoleInfoAnimatingRef = useRef(false)
-  const roleInfoItems = [
-    { type: 'badge', value: user?.role.roleName },
-    {
-      type: 'text',
-      value: user?.role?.description || 'No role description'
-    },
-    {
-      type: 'text',
-      value: `Joined at ${(() => {
-        if (!user?.role.joinedAt) return '-'
-
-        const date = new Date(user.role.joinedAt)
-        if (Number.isNaN(date.getTime())) return '-'
-
-        const day = String(date.getDate()).padStart(2, '0')
-        const month = String(date.getMonth() + 1).padStart(2, '0')
-        const year = date.getFullYear()
-        return `${day}/${month}/${year}`
-      })()}`
-    }
-  ]
-  const currentRoleInfo = roleInfoItems[roleInfoStep]
-  const hasBio = user?.bio
-
-  const ensureOnlineOrNotify = (actionLabel = 'continue') => {
-    if (!isOffline) {
-      return true
-    }
-
-    Toast.show({
-      type: 'info',
-      text1: 'Offline',
-      text2: `No internet connection. Please reconnect to ${actionLabel}.`
-    })
-    return false
-  }
-
-  const handleToggleRoleInfo = () => {
-    if (user?.role?.roleName === 'CUSTOMER' || isRoleInfoAnimatingRef.current) {
-      return
-    }
-
-    const nextRoleInfoStep = (roleInfoStep + 1) % roleInfoItems.length
-    const isWrapAround = nextRoleInfoStep === 0
-    const exitOffset = isWrapAround ? 10 : -10
-    const entryOffset = isWrapAround ? -10 : 10
-
-    isRoleInfoAnimatingRef.current = true
-    Animated.parallel([
-      Animated.timing(roleInfoOpacity, {
-        toValue: 0,
-        duration: 120,
-        useNativeDriver: true
-      }),
-      Animated.timing(roleInfoTranslateY, {
-        toValue: exitOffset,
-        duration: 120,
-        useNativeDriver: true
-      })
-    ]).start(() => {
-      roleInfoOpacity.setValue(0)
-      roleInfoTranslateY.setValue(entryOffset)
-      setRoleInfoStep(nextRoleInfoStep)
-
-      requestAnimationFrame(() => {
-        Animated.parallel([
-          Animated.timing(roleInfoOpacity, {
-            toValue: 1,
-            duration: 180,
-            useNativeDriver: true
-          }),
-          Animated.timing(roleInfoTranslateY, {
-            toValue: 0,
-            duration: 180,
-            useNativeDriver: true
-          })
-        ]).start(() => {
-          isRoleInfoAnimatingRef.current = false
-        })
-      })
-    })
-  }
+  const hasBio = serverUser?.bio
 
   useEffect(() => {
-    setRoleInfoStep(0)
-    roleInfoOpacity.setValue(1)
-    roleInfoTranslateY.setValue(0)
-    isRoleInfoAnimatingRef.current = false
-  }, [
-    user?.role?.roleName,
-    user?.role?.description,
-    user?.role?.joinedAt,
-    roleInfoOpacity,
-    roleInfoTranslateY
-  ])
+    if (!profileError?.message) return
 
-  if (!user) {
+    Toast.show({
+      type: 'error',
+      text1: 'Error',
+      text2: profileError.message
+    })
+  }, [profileError])
+  useEffect(() => {
+    if (!serverPostsError?.message) return
+
+    Toast.show({
+      type: 'error',
+      text1: 'Error',
+      text2: serverPostsError.message
+    })
+  }, [serverPostsError])
+
+  if (!serverUser) {
     return (
       <SafeAreaProvider>
         <SafeAreaView className='bg-primary h-full'>
-          <View className='flex-1 items-center justify-center'>
-            <ActivityIndicator size='small' color='#FFFFFF' />
-            <Text className='text-gray-100 text-sm mt-3'>
-              Loading profile...
-            </Text>
+          <View className='flex-1 px-4 pt-6'>
+            <View className='h-10 rounded-xl bg-black-200 mb-4' />
+            <View className='h-40 rounded-2xl bg-black-200 mb-4' />
+            <View className='h-24 rounded-2xl bg-black-200 mb-4' />
+            <View className='h-24 rounded-2xl bg-black-200 mb-4' />
           </View>
         </SafeAreaView>
       </SafeAreaProvider>
@@ -182,99 +103,69 @@ const Profile = () => {
       key: 'date-of-birth',
       label: 'Date of birth',
       value:
-        user.dateOfBirth && /^\d{4}-\d{2}-\d{2}/.test(user.dateOfBirth)
-          ? user.dateOfBirth.slice(0, 10).split('-').reverse().join('-')
-          : user.dateOfBirth || '-'
+        serverUser.dateOfBirth &&
+        /^\d{4}-\d{2}-\d{2}/.test(serverUser.dateOfBirth)
+          ? serverUser.dateOfBirth.slice(0, 10).split('-').reverse().join('-')
+          : serverUser.dateOfBirth || '-'
     },
     {
       key: 'sex',
       label: 'Sex',
-      value: user.sex || '-'
+      value: serverUser.sex || '-'
     },
     {
       key: 'game-account-id',
       label: 'Game account ID',
-      value: user.gameAccountID || '-'
+      value: serverUser.gameAccountID || '-'
     }
   ]
   const userStats = [
     {
       key: 'total-posts',
-      value: user.totalPosts,
+      value: serverUser.totalPosts,
       label: 'Total'
     },
     {
       key: 'published-posts',
-      value: user.publishedPostsQty,
+      value: serverUser.publishedPostsQty,
       label: 'Published'
     },
     {
       key: 'published-upvotes',
-      value: user.publishedUpVoteQty,
+      value: serverUser.publishedUpVoteQty,
       label: 'Upvotes'
     },
     {
       key: 'published-downvotes',
-      value: user.publishedDownVoteQty,
+      value: serverUser.publishedDownVoteQty,
       label: 'Downvotes'
     }
   ]
 
-  const reloadCurrentUser = async () => {
-    try {
-      const latestUser = await getCurrentUser()
-      if (latestUser) {
-        setUser(latestUser)
-      }
-      return latestUser
-    } catch {
-      // no-op: profile refresh can fail silently and recover on next screen refresh
+  const refetchProfile = async () => {
+    const latestUser = await refetchProfileData()
+
+    if (!latestUser) {
       return null
     }
+
+    setServerUser(latestUser)
+    return latestUser
   }
 
-  const applyProfilePatch = (profilePatch = {}) => {
-    if (!profilePatch || Object.keys(profilePatch).length === 0) {
-      return
-    }
-    setUser((current) =>
-      current
-        ? {
-            ...current,
-            ...profilePatch
-          }
-        : current
-    )
-  }
-
-  const handleAvatarUpdate = async ({ avatarInput, optimisticAvatar }) => {
-    if (!ensureOnlineOrNotify('update avatar')) {
-      return false
-    }
-
-    const previousAvatar = user.avatar ?? null
-    setIsAvatarUpdating(true)
-    setUser((current) =>
-      current
-        ? {
-            ...current,
-            avatar: optimisticAvatar
-          }
-        : current
-    )
-
-    Toast.show({
-      type: 'info',
-      text1: 'Info',
-      text2: 'Updating avatar...'
+  const markPostPendingDeletion = (postId) => {
+    setPendingDeletedPostIds((current) => {
+      const next = new Set(current)
+      next.add(postId)
+      return next
     })
+  }
 
+  const handleAvatarUpdate = async ({ avatarInput }) => {
     try {
       const updatedProfile = await updateProfile({ avatar: avatarInput })
-      if (updatedProfile && Object.keys(updatedProfile).length > 0) {
-        applyProfilePatch(updatedProfile)
-      }
-      onRefresh()
+      setServerUser(updatedProfile)
+
       Toast.show({
         type: 'success',
         text1: 'Success',
@@ -282,93 +173,21 @@ const Profile = () => {
       })
       return true
     } catch (error) {
-      setUser((current) =>
-        current
-          ? {
-              ...current,
-              avatar: previousAvatar
-            }
-          : current
-      )
       Toast.show({
         type: 'error',
         text1: 'Error',
         text2: error.message
       })
       return false
-    } finally {
-      setIsAvatarUpdating(false)
     }
   }
 
-  const handlePickAvatar = async () => {
-    setAvatarModalVisible(false)
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 1
-    })
-    if (result.canceled || !result.assets?.length) {
-      return
-    }
-
-    const avatarAsset = result.assets[0]
-    await handleAvatarUpdate({
-      avatarInput: avatarAsset,
-      optimisticAvatar: avatarAsset.uri
-    })
-  }
-
-  const handleOpenAvatarUrlModal = () => {
-    setAvatarModalVisible(false)
-    setAvatarUrlModalVisible(true)
-  }
-
-  const handleUpdateAvatarByUrl = async () => {
-    const normalizedAvatarUrl = avatarUrlInput.trim()
-    if (!isHttpUrl(normalizedAvatarUrl)) {
-      Toast.show({
-        type: 'info',
-        text1: 'Invalid URL',
-        text2: 'Please enter a valid http(s) image URL'
-      })
-      return
-    }
-
-    setAvatarUrlModalVisible(false)
-    const isSuccess = await handleAvatarUpdate({
-      avatarInput: normalizedAvatarUrl,
-      optimisticAvatar: normalizedAvatarUrl
-    })
-    if (isSuccess) {
-      setAvatarUrlInput('')
-    }
-  }
-
-  const handleViewAvatar = () => {
-    setAvatarModalVisible(false)
-    setAvatarViewerVisible(true)
-  }
-
-  const handleSubmitProfileField = async (fieldKey, nextValue) => {
-    if (!ensureOnlineOrNotify('update profile')) {
-      return false
-    }
-
+  const handleSubmitProfileField = async ({ fieldKey, nextValue }) => {
     setSubmittingProfileField(fieldKey)
     try {
-      const payload =
-        fieldKey === 'password'
-          ? { password: nextValue }
-          : { [fieldKey]: nextValue }
+      const payload = { [fieldKey]: nextValue }
       const updatedProfile = await updateProfile(payload)
-      if (fieldKey !== 'password') {
-        if (updatedProfile && Object.keys(updatedProfile).length > 0) {
-          applyProfilePatch(updatedProfile)
-        }
-        onRefresh()
-      }
+      setServerUser(updatedProfile)
 
       Toast.show({
         type: 'success',
@@ -392,11 +211,7 @@ const Profile = () => {
   }
 
   const handleCopyGameAccountID = async () => {
-    if (!user.gameAccountID) {
-      return
-    }
-
-    await setStringAsync(String(user.gameAccountID))
+    await setStringAsync(String(serverUser.gameAccountID))
     Toast.show({
       type: 'success',
       text1: 'Success',
@@ -405,14 +220,10 @@ const Profile = () => {
   }
 
   const onRefresh = () => {
-    if (!ensureOnlineOrNotify('refresh profile')) {
-      return
-    }
-
     setIsRefreshingProfile(true)
     setIsRefreshingPosts(true)
 
-    reloadCurrentUser().finally(() => {
+    refetchProfile().finally(() => {
       setIsRefreshingProfile(false)
     })
 
@@ -421,52 +232,92 @@ const Profile = () => {
     })
   }
 
-  const refreshing = isRefreshingProfile || isRefreshingPosts
+  const handleDeletePost = async (postId) => {
+    if (deletingPostId) return
 
-  const logout = async () => {
-    await signOut()
+    setDeletingPostId(postId)
+    try {
+      await deletePost({ postId })
+      markPostPendingDeletion(postId)
+      await refetchProfile()
 
-    setUser(null)
-    setIsLoggedIn(false)
+      Toast.show({
+        type: 'success',
+        text1: 'Success',
+        text2: 'Post deleted successfully'
+      })
+    } catch (error) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: error.message
+      })
+    } finally {
+      setDeletingPostId(null)
+    }
+  }
 
-    router.replace('/sign-in')
+  const handleLogout = async () => {
+    try {
+      await signOut()
 
-    Toast.show({
-      type: 'success',
-      text1: 'Success',
-      text2: 'Logout'
-    })
+      setServerUser(null)
+      setIsLoggedIn(false)
+
+      router.replace('/sign-in')
+
+      Toast.show({
+        type: 'success',
+        text1: 'Success',
+        text2: 'Logout'
+      })
+    } catch (error) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: error.message
+      })
+    }
   }
 
   return (
     <SafeAreaProvider>
       <SafeAreaView className='bg-primary h-full'>
         <FlatList
-          data={posts}
+          data={localPosts}
+          contentContainerStyle={{
+            paddingHorizontal: 18,
+            paddingTop: 20,
+            paddingBottom: 30
+          }}
           keyExtractor={(item) => item.$id}
-          renderItem={({ item }) => <PostCard post={item} />}
-          ListHeaderComponent={() => (
-            <View className='w-full my-6 px-4'>
-              {isOffline ? (
-                <View className='w-full mb-4 bg-red-500/10 border border-red-500 rounded-xl px-3 py-3'>
-                  <Text className='text-red-300 font-psemibold text-xs'>
-                    You are offline
+          renderItem={({ item }) =>
+            pendingDeletedPostIds.has(item.$id) ? (
+              <View className='mb-6'>
+                <View className='bg-black-100 border border-black-200 rounded-xl px-3 py-3'>
+                  <Text className='text-[11px] text-gray-100 leading-4'>
+                    {
+                      "Bài viết sẽ được xóa trong vòng 1 ngày kể từ bây giờ, có thể hoàn tác thông qua 'Kho lưu trữ' trong cài đặt."
+                    }
                   </Text>
-                  <Text className='text-red-200 text-[11px] mt-1'>
-                    Profile updates are disabled until internet reconnects.
-                  </Text>
-                  <Pressable
-                    onPress={onRefresh}
-                    className='mt-2 self-start border border-red-400 rounded-lg px-3 py-1.5'
-                  >
-                    <Text className='text-red-200 text-[11px] font-psemibold'>
-                      {refreshing ? 'Checking...' : 'Retry connection'}
-                    </Text>
-                  </Pressable>
                 </View>
-              ) : null}
-
-              <View className='w-full flex-row items-center mb-8'>
+              </View>
+            ) : (
+              <PostCard
+                post={item}
+                showStatus
+                showVote
+                showOptions
+                onDeletePost={handleDeletePost}
+                isDeleting={deletingPostId === item.$id}
+                isDeleteDisabled={Boolean(deletingPostId)}
+                onVotePost={handleVotePost}
+              />
+            )
+          }
+          ListHeaderComponent={() => (
+            <View className='w-full my-6'>
+              <View className='w-full flex-row items-center mb-4'>
                 <TouchableOpacity
                   className='w-10 h-10 items-center justify-center'
                   activeOpacity={0.7}
@@ -475,41 +326,12 @@ const Profile = () => {
                   <Feather name='edit-2' size={20} color='#CDCDE0' />
                 </TouchableOpacity>
 
-                {user.role.roleName !== 'CUSTOMER' ? (
-                  <Pressable
-                    onPress={handleToggleRoleInfo}
-                    className='flex-1 mx-3 bg-black-100 border border-black-200 rounded-xl px-3 py-2 min-h-[44px] justify-center'
-                  >
-                    <Animated.View
-                      style={{
-                        opacity: roleInfoOpacity,
-                        transform: [{ translateY: roleInfoTranslateY }]
-                      }}
-                    >
-                      {currentRoleInfo.type === 'badge' ? (
-                        <View className='self-center bg-black-200 border border-secondary rounded-full px-3 py-1'>
-                          <Text className='text-xs text-secondary font-psemibold'>
-                            {currentRoleInfo.value}
-                          </Text>
-                        </View>
-                      ) : (
-                        <Text
-                          className='text-xs text-gray-100 text-center'
-                          numberOfLines={2}
-                        >
-                          {currentRoleInfo.value}
-                        </Text>
-                      )}
-                    </Animated.View>
-                  </Pressable>
-                ) : (
-                  <View className='flex-1 mx-3' />
-                )}
+                <ProfileRoleInfoCard role={serverUser.userRole.role} />
 
                 <TouchableOpacity
                   className='w-10 h-10 items-center justify-center'
                   activeOpacity={0.7}
-                  onPress={logout}
+                  onPress={handleLogout}
                 >
                   <Image
                     source={icons.logout}
@@ -520,38 +342,21 @@ const Profile = () => {
               </View>
 
               <View className='w-full flex-row items-center bg-black-100 border border-black-200 rounded-2xl p-4'>
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    if (!ensureOnlineOrNotify('update avatar')) return
-                    setAvatarModalVisible(true)
-                  }}
-                >
-                  <View className='w-24 h-24 border border-secondary rounded-xl justify-center items-center overflow-hidden'>
-                    <Image
-                      source={
-                        user.avatar ? { uri: user.avatar } : images.profile
-                      }
-                      className='w-full h-full rounded-xl'
-                      resizeMode='cover'
-                    />
-                    {isAvatarUpdating ? (
-                      <View className='absolute inset-0 bg-black/60 justify-center items-center'>
-                        <ActivityIndicator size='small' color='#FFFFFF' />
-                      </View>
-                    ) : null}
-                  </View>
-                </TouchableOpacity>
-                <View className='self-stretch w-px bg-black-200 mx-4' />
+                <ProfileAvatarModal
+                  user={serverUser}
+                  onSubmitAvatar={handleAvatarUpdate}
+                />
+                <View className='self-stretch w-px px-2 bg-black-200' />
                 <View className='flex-1'>
                   <Text className='text-white font-psemibold text-lg'>
-                    {user.username}
+                    {serverUser.username}
                   </Text>
 
                   <View className='mt-2'>
                     {userDetails.map((detail) => (
                       <View key={detail.key}>
-                        {detail.key === 'date-of-birth' && user.dateOfBirth ? (
+                        {detail.key === 'date-of-birth' &&
+                        serverUser.dateOfBirth ? (
                           <View className='flex-row items-center'>
                             <Text className='text-[11px] text-white font-pregular mr-2'>
                               {detail.label}:
@@ -575,17 +380,17 @@ const Profile = () => {
                             <View className='flex-row items-center border border-black-200 rounded-lg px-2 py-1'>
                               <MaterialCommunityIcons
                                 name={
-                                  user.sex === 'MALE'
+                                  serverUser.sex === 'MALE'
                                     ? 'gender-male'
-                                    : user.sex === 'FEMALE'
+                                    : serverUser.sex === 'FEMALE'
                                       ? 'gender-female'
                                       : 'incognito'
                                 }
                                 size={12}
                                 color={
-                                  user.sex === 'MALE'
+                                  serverUser.sex === 'MALE'
                                     ? '#60A5FA'
-                                    : user.sex === 'FEMALE'
+                                    : serverUser.sex === 'FEMALE'
                                       ? '#F472B6'
                                       : '#A1A1AA'
                                 }
@@ -594,9 +399,9 @@ const Profile = () => {
                                 className='text-[11px] font-psemibold ml-1'
                                 style={{
                                   color:
-                                    user.sex === 'MALE'
+                                    serverUser.sex === 'MALE'
                                       ? '#60A5FA'
-                                      : user.sex === 'FEMALE'
+                                      : serverUser.sex === 'FEMALE'
                                         ? '#F472B6'
                                         : '#A1A1AA'
                                 }}
@@ -606,7 +411,7 @@ const Profile = () => {
                             </View>
                           </View>
                         ) : detail.key === 'game-account-id' &&
-                          user.gameAccountID ? (
+                          serverUser.gameAccountID ? (
                           <View className='flex-row items-center'>
                             <Text className='text-[11px] text-white font-pregular mr-2'>
                               {detail.label}:
@@ -632,7 +437,7 @@ const Profile = () => {
                 </View>
               </View>
 
-              {/* {(user.bio || user.medals) && ( */}
+              {/* {(serverUser.bio || serverUser.medals) && ( */}
               <View className='w-full mt-4 bg-black-100 border border-black-200 rounded-2xl p-4'>
                 {/* <View className='flex-row items-center justify-between'>
                   <Text className='text-white font-psemibold text-sm'>
@@ -648,7 +453,7 @@ const Profile = () => {
                   This feature is under development.
                 </Text> */}
 
-                {/* {user.bio && ( */}
+                {/* {serverUser.bio && ( */}
                 <View className='border-black-200 items-center'>
                   <Text
                     className={
@@ -659,13 +464,20 @@ const Profile = () => {
                     numberOfLines={4}
                   >
                     {hasBio
-                      ? user.bio
+                      ? serverUser.bio
                       : 'No bio yet. Tap the edit button to add one.'}
                   </Text>
                 </View>
                 {/* )} */}
               </View>
               {/* )} */}
+
+              {isPostsLoading ? (
+                <View className='w-full mt-4'>
+                  <View className='h-28 rounded-2xl bg-black-200 mb-3' />
+                  <View className='h-28 rounded-2xl bg-black-200' />
+                </View>
+              ) : null}
 
               <View className='w-full mt-5 flex-row'>
                 {userStats.map((stat, index) => (
@@ -686,140 +498,40 @@ const Profile = () => {
           )}
           ListEmptyComponent={() => (
             <View className='px-4'>
-              <EmptyState
-                title='No video'
-                subtitle='You have no video created yet'
-              />
-              <CustomButton
-                title='Create post'
-                handlePress={() => router.push('/create')}
-                containerStyles='w-full my-5'
-              />
+              {isPostsLoading ? (
+                <View>
+                  <View className='h-24 rounded-2xl bg-black-200 mb-3' />
+                  <View className='h-24 rounded-2xl bg-black-200 mb-3' />
+                </View>
+              ) : (
+                <>
+                  <EmptyState
+                    title='No video'
+                    subtitle='You have no video created yet'
+                  />
+                  <CustomButton
+                    title='Create post'
+                    handlePress={() => router.push('/create')}
+                    containerStyles='w-full my-5'
+                  />
+                </>
+              )}
             </View>
           )}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+            <RefreshControl
+              refreshing={isRefreshingProfile || isRefreshingPosts}
+              onRefresh={onRefresh}
+            />
           }
         />
-
-        <Modal
-          visible={avatarModalVisible}
-          transparent
-          animationType='fade'
-          onRequestClose={() => setAvatarModalVisible(false)}
-        >
-          <Pressable
-            className='flex-1 bg-black/70 justify-end'
-            onPress={() => setAvatarModalVisible(false)}
-          >
-            <Pressable
-              className='bg-primary rounded-t-3xl px-4 pt-5 pb-8'
-              onPress={() => {}}
-            >
-              <View className='items-center mb-4'>
-                <View className='w-10 h-1.5 rounded-full bg-black-200' />
-              </View>
-              <Text className='text-white font-psemibold text-lg'>
-                Update avatar
-              </Text>
-              <Text className='text-gray-100 text-sm mt-2'>
-                Choose image in your device or update directly by URL.
-              </Text>
-              <CustomButton
-                title='View image'
-                handlePress={handleViewAvatar}
-                containerStyles='mt-5 bg-black-200'
-                textStyles='text-white'
-              />
-              <CustomButton
-                title='Choose image in your device'
-                handlePress={handlePickAvatar}
-                containerStyles='mt-3'
-                isLoading={isAvatarUpdating}
-              />
-              <CustomButton
-                title='Update with image URL'
-                handlePress={handleOpenAvatarUrlModal}
-                containerStyles='mt-3 bg-black-200'
-                textStyles='text-white'
-                isLoading={isAvatarUpdating}
-              />
-            </Pressable>
-          </Pressable>
-        </Modal>
-
-        <Modal
-          visible={avatarUrlModalVisible}
-          transparent
-          animationType='fade'
-          onRequestClose={() => setAvatarUrlModalVisible(false)}
-        >
-          <Pressable
-            className='flex-1 bg-black/70 justify-end'
-            onPress={() => setAvatarUrlModalVisible(false)}
-          >
-            <Pressable
-              className='bg-primary rounded-t-3xl px-4 pt-5 pb-8'
-              onPress={() => {}}
-            >
-              <View className='items-center mb-4'>
-                <View className='w-10 h-1.5 rounded-full bg-black-200' />
-              </View>
-              <Text className='text-white font-psemibold text-lg'>
-                Update avatar by URL
-              </Text>
-              <Text className='text-gray-100 text-sm mt-2'>
-                Paste a public http(s) image URL.
-              </Text>
-              <TextInput
-                value={avatarUrlInput}
-                onChangeText={setAvatarUrlInput}
-                placeholder='https://example.com/avatar.jpg'
-                placeholderTextColor='#7B7B8B'
-                autoCapitalize='none'
-                autoCorrect={false}
-                className='mt-4 border border-black-200 rounded-xl bg-black-200 text-white px-3 py-3 text-sm'
-              />
-              <CustomButton
-                title='Submit URL'
-                handlePress={handleUpdateAvatarByUrl}
-                containerStyles='mt-4'
-                isLoading={isAvatarUpdating}
-              />
-            </Pressable>
-          </Pressable>
-        </Modal>
-
-        <Modal
-          visible={avatarViewerVisible}
-          transparent
-          animationType='fade'
-          onRequestClose={() => setAvatarViewerVisible(false)}
-        >
-          <Pressable
-            className='flex-1 bg-black/90 justify-center items-center px-5'
-            onPress={() => setAvatarViewerVisible(false)}
-          >
-            <Pressable className='w-full items-center' onPress={() => {}}>
-              <Image
-                source={user.avatar ? { uri: user.avatar } : images.profile}
-                className='w-full h-80'
-                resizeMode='contain'
-              />
-              <Text className='text-gray-100 text-xs mt-4 text-center'>
-                Tap outside the image to close
-              </Text>
-            </Pressable>
-          </Pressable>
-        </Modal>
 
         <ProfileEditModal
           visible={isEditProfileVisible}
           onClose={() => setIsEditProfileVisible(false)}
-          user={user}
+          user={serverUser}
           onSubmitField={handleSubmitProfileField}
           submittingField={submittingProfileField}
-          isOffline={isOffline}
         />
       </SafeAreaView>
     </SafeAreaProvider>

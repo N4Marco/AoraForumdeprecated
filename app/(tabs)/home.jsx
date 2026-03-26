@@ -1,5 +1,5 @@
 import { RefreshControl, FlatList, Image, Text, View } from 'react-native'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 
@@ -10,16 +10,34 @@ import PostCard from '../../components/PostCard'
 import CustomButton from '../../components/CustomButton'
 
 import { getPostsInHome } from '../../lib/appwrite'
-import useAppwrite from '../../lib/useAppwrite'
-import { useGlobalContext } from '../../context/GlobalProvider'
+import usePostVote from '../../hooks/usePostVote'
+import { useGlobalContext } from '../../hooks/GlobalProvider'
 import { router } from 'expo-router'
+import Toast from 'react-native-toast-message'
+import useAppwrite from '../../lib/useAppwrite'
 
 const Home = () => {
-  const { user } = useGlobalContext()
+  const { serverUser } = useGlobalContext()
+  const {
+    data: serverPosts,
+    error: serverPostsError,
+    isLoading,
+    refetch
+  } = useAppwrite(() => getPostsInHome(10, 0))
+  const { localPosts, handleVotePost } = usePostVote(serverPosts)
 
-  const { data: posts, refetch } = useAppwrite(() => getPostsInHome(3, 0))
+  useEffect(() => {
+    if (!serverPostsError?.message) return
+
+    Toast.show({
+      type: 'error',
+      text1: 'Error',
+      text2: serverPostsError.message
+    })
+  }, [serverPostsError])
 
   const [refreshing, setRefreshing] = useState(false)
+
   const onRefresh = async () => {
     setRefreshing(true)
     await refetch()
@@ -30,18 +48,25 @@ const Home = () => {
     <SafeAreaProvider>
       <SafeAreaView className='bg-primary h-full'>
         <FlatList
-          data={posts}
+          data={localPosts}
+          contentContainerStyle={{
+            paddingHorizontal: 18,
+            paddingTop: 20,
+            paddingBottom: 30
+          }}
           keyExtractor={(item) => item.$id}
-          renderItem={({ item }) => <PostCard post={item} />}
+          renderItem={({ item }) => (
+            <PostCard post={item} onVotePost={handleVotePost} showVote />
+          )}
           ListHeaderComponent={() => (
-            <View className='flex my-6 px-4 space-y-6'>
-              <View className='flex justify-between items-start flex-row mb-6'>
+            <View className='flex mb-4'>
+              <View className='flex justify-between items-start flex-row mb-4'>
                 <View>
                   <Text className='font-pmedium text-sm text-gray-100'>
                     Welcome Back
                   </Text>
                   <Text className='text-2xl font-psemibold text-white'>
-                    {user?.username}
+                    {serverUser?.username}
                   </Text>
                 </View>
 
@@ -55,19 +80,35 @@ const Home = () => {
               </View>
 
               <SearchInput />
+
+              {isLoading ? (
+                <View className='mt-4'>
+                  <View className='h-24 rounded-2xl bg-black-200 mb-3' />
+                  <View className='h-24 rounded-2xl bg-black-200 mb-3' />
+                </View>
+              ) : null}
             </View>
           )}
           ListEmptyComponent={() => (
             <View className='px-4'>
-              <EmptyState
-                title='No Posts Found'
-                subtitle='Be the first one to upload a post'
-              />
-              <CustomButton
-                title='Create video'
-                handlePress={() => router.push('/create')}
-                containerStyles='w-full my-5'
-              />
+              {isLoading ? (
+                <View>
+                  <View className='h-24 rounded-2xl bg-black-200 mb-3' />
+                  <View className='h-24 rounded-2xl bg-black-200 mb-3' />
+                </View>
+              ) : (
+                <>
+                  <EmptyState
+                    title='No Posts Found'
+                    subtitle='Be the first one to upload a post'
+                  />
+                  <CustomButton
+                    title='Create video'
+                    handlePress={() => router.push('/create')}
+                    containerStyles='w-full my-5'
+                  />
+                </>
+              )}
             </View>
           )}
           refreshControl={
