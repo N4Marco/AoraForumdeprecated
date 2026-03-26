@@ -29,7 +29,6 @@ import {
   getBlockTypeLabel,
   getBlockTypePlaceholder,
   parseContentRaw,
-  parseContentRawString,
   sanitizeSegments
 } from '../../utils/contentRaw'
 

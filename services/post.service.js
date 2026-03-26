@@ -367,23 +367,6 @@ export const getTopics = async () => {
 
 //#region Hard Posts
 
-const mimeByExtension = {
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  mp4: 'video/mp4',
-  mov: 'video/quicktime',
-  m4v: 'video/x-m4v'
-}
-
-const allowedPostMediaExtensions = new Set([
-  'jpg',
-  'jpeg',
-  'png',
-  'mp4',
-  'mov',
-  'm4v'
-])
 const allowedPostMediaMimeTypes = new Set([
   'image/jpeg',
   'image/png',
@@ -393,52 +376,14 @@ const allowedPostMediaMimeTypes = new Set([
   'video/mov'
 ])
 
-const getFileExtension = (value = '') => {
-  if (typeof value !== 'string') return ''
-  const sanitized = value.split('?')[0]
-  const dotIndex = sanitized.lastIndexOf('.')
-  if (dotIndex < 0) return ''
-  return sanitized.slice(dotIndex + 1).toLowerCase()
-}
+const getPostMediaFileName = (asset) => asset.fileName
 
-const getPostMediaFileName = (asset = {}, index = 0) => {
-  if (asset.fileName) return asset.fileName
-  if (asset.name) return asset.name
+const getPostMediaMimeType = (asset) => asset.mimeType
 
-  const extension = getFileExtension(asset.uri) || 'jpg'
-  return `post-media-${Date.now()}-${index}.${extension}`
-}
+const isAllowedPostMedia = (asset) =>
+  allowedPostMediaMimeTypes.has(asset.mimeType)
 
-const getPostMediaMimeType = (asset = {}, fileName = '') => {
-  if (asset.mimeType) return asset.mimeType
-  if (asset.type && typeof asset.type === 'string') return asset.type
-
-  const extension = getFileExtension(fileName) || getFileExtension(asset.uri)
-  return mimeByExtension[extension] || 'application/octet-stream'
-}
-
-const isAllowedPostMedia = (asset = {}, fileName = '') => {
-  const extension =
-    getFileExtension(fileName) ||
-    getFileExtension(asset.fileName) ||
-    getFileExtension(asset.name) ||
-    getFileExtension(asset.uri)
-  if (allowedPostMediaExtensions.has(extension)) return true
-
-  const mimeType = String(getPostMediaMimeType(asset, fileName)).toLowerCase()
-  return allowedPostMediaMimeTypes.has(mimeType)
-}
-
-const getPostMediaSize = (asset = {}) => {
-  if (typeof asset.fileSize === 'number' && asset.fileSize > 0) {
-    return asset.fileSize
-  }
-  if (typeof asset.size === 'number' && asset.size > 0) {
-    return asset.size
-  }
-
-  return 1
-}
+const getPostMediaSize = (asset) => asset.fileSize
 
 export const getPostMediaViewUrl = (fileId) =>
   storage.getFileViewURL(storageId, fileId).toString()
@@ -486,7 +431,25 @@ const cleanupUploadedPostMedias = async (uploadedMedias = []) => {
 
 //#endregion
 
-//#region abc
+//#region File compute
+
+// Một asset video đầy đủ khi pick được có dạng:
+// {
+//  "assetId":
+//  "B7BBF3E1-8BD9-4F3D-94F9-B2A0756EEFCD/L0/001",
+//  "base64": null,
+//  "duration": 10233.333333333332,
+//  "exif": null,
+//  "fileName": "IMG_0797.MOV",
+//  "fileSize": 71702217,
+//  "height": 3840,
+//  "mimeType": "video/quicktime",
+//  "pairedVideoAsset": null,
+//  "type": "video",
+//  "uri": "file:///var/mobile/Containers/Data/Application/A136EE7A-D420-4F16-823B-50F06A40CC01/Library/Caches/ExponentExperienceData/@uni7mau/aorahomework/ImagePicker/F41FC06E-E767-4620-B35D-C7C0440C9901.MOV",
+//  "width": 2160
+// }
+
 export const getFilePreviewUrl = (fileId) =>
   storage.getFilePreviewURL(storageId, fileId).toString()
 
@@ -503,16 +466,16 @@ const uploadPostMedias = async (medias = [], option = {}) => {
   const uploadedUrls = []
 
   try {
-    for (const [index, media] of medias.entries()) {
+    for (const media of medias) {
       const { mediaRefKey, type, asset } = media
 
-      const fileName = getPostMediaFileName(asset, index)
-      if (!isAllowedPostMedia(asset, fileName)) {
+      const fileName = getPostMediaFileName(asset)
+      if (!isAllowedPostMedia(asset)) {
         throw new Error(
           'Only jpg, jpeg, png, mp4, mov, and m4v files are allowed'
         )
       }
-      const fileType = getPostMediaMimeType(asset, fileName)
+      const fileType = getPostMediaMimeType(asset)
       const fileSize = getPostMediaSize(asset)
 
       const uploadedFile = await storage.createFile({
@@ -553,7 +516,7 @@ const uploadPostMedias = async (medias = [], option = {}) => {
       })
     }
     await cleanupUploadedPostMedias(uploadedUrls)
-    throw new Error('Failed to upload media')
+    throw new Error(error.message || 'Failed to upload media')
   }
 }
 

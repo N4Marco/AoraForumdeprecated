@@ -11,11 +11,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { VideoView, useVideoPlayer } from 'expo-video'
 import Ionicons from '@expo/vector-icons/Ionicons'
 
-import { icons } from '../constants'
 import { getContentRawBlocks } from '../utils/contentRaw'
 import { formatDate } from '../utils/datetime'
 import useBottomSheetMotion from '../hooks/useBottomSheetMotion'
-import { getFilePreviewUrl } from '../services/post.service'
+import {
+  getFilePreviewUrl,
+  getPostMediaViewUrl
+} from '../services/post.service'
 
 const TEXT_BLOCK_TYPES = new Set(['paragraph'])
 const MEDIA_BLOCK_TYPES = new Set(['image', 'video'])
@@ -47,8 +49,10 @@ const buildRenderableBlocks = (post = {}) => {
       }
 
       if (MEDIA_BLOCK_TYPES.has(block?.type)) {
+        const getUrl =
+          block.type === 'video' ? getPostMediaViewUrl : getFilePreviewUrl
         const url = block.fileId
-          ? getFilePreviewUrl(block.fileId)
+          ? getUrl(block.fileId)
           : (mediaUrls[mediaIndex] ?? null)
         mediaIndex += 1
 
@@ -65,26 +69,17 @@ const buildRenderableBlocks = (post = {}) => {
 }
 
 const InlineVideoBlock = ({ url }) => {
-  const [play, setPlay] = useState(false)
   const player = useVideoPlayer(url)
 
   useEffect(() => {
-    const subscription = player.addListener('playToEnd', () => {
-      setPlay(false)
-    })
-
-    return () => subscription.remove()
-  }, [player])
-
-  useEffect(() => {
-    if (!play) {
+    if (url) {
       player.pause()
       player.currentTime = 0
     }
-  }, [play, player])
+  }, [player, url])
 
   return (
-    <View className='relative w-full h-64 rounded-xl mt-2 overflow-hidden bg-black-200 border border-black-200'>
+    <View className='relative w-full h-80 rounded-xl mt-2 overflow-hidden bg-black-200 border border-black-200'>
       <VideoView
         player={player}
         style={{ width: '100%', height: '100%' }}
@@ -92,23 +87,6 @@ const InlineVideoBlock = ({ url }) => {
         nativeControls
         surfaceType='textureView'
       />
-      {!play && (
-        <TouchableOpacity
-          className='absolute inset-0 flex-1 justify-center items-center'
-          activeOpacity={0.7}
-          onPress={() => {
-            setPlay(true)
-            player.currentTime = 0
-            player.play()
-          }}
-        >
-          <Image
-            source={icons.play}
-            className='w-12 h-12'
-            resizeMode='contain'
-          />
-        </TouchableOpacity>
-      )}
     </View>
   )
 }
@@ -120,7 +98,7 @@ const InlineImageBlock = ({ url }) => {
     <>
       <TouchableOpacity
         activeOpacity={0.85}
-        className='w-full h-64 rounded-xl mt-2 overflow-hidden bg-black-200 border border-black-200'
+        className='w-full h-80 rounded-xl mt-2 overflow-hidden bg-black-200 border border-black-200'
         onPress={() => setIsViewerVisible(true)}
       >
         <Image
@@ -229,7 +207,7 @@ const PostCard = ({
       <View className='bg-black-100 rounded-2xl p-4 border border-black-200'>
         <View className='flex-row items-center'>
           <View className='w-10 h-10 rounded-lg border border-secondary justify-center items-center p-0.5'>
-            {post.creator.avatar ? (
+            {post.creator?.avatar ? (
               <Image
                 source={{ uri: post.creator.avatar }}
                 className='w-full h-full rounded-lg'
@@ -244,7 +222,7 @@ const PostCard = ({
               className='text-white font-psemibold text-sm'
               numberOfLines={1}
             >
-              {post.creator.username}
+              {post.creator?.username}
             </Text>
             <Text
               className='text-xs text-gray-100 font-pregular'
@@ -254,7 +232,7 @@ const PostCard = ({
             </Text>
           </View>
           <View className='flex-row items-center'>
-            {post.topic.name ? (
+            {post.topic?.name ? (
               <View className='px-2.5 py-1 rounded-full bg-black-200 border border-black-200'>
                 <Text className='text-[10px] text-gray-100 font-pmedium'>
                   {post.topic.name}
