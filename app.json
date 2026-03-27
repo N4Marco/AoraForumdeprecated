@@ -15,8 +15,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.uni7mau.aoraforum",
-      "packages": "com.jsm.aoraforum"
+      "bundleIdentifier": "com.uni7mau.aoraforum"
     },
     "android": {
       "adaptiveIcon": {
@@ -39,7 +38,10 @@
           "supportsBackgroundPlayback": true,
           "supportsPictureInPicture": true
         }
-      ]
+      ],
+      "expo-font",
+      "expo-web-browser",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true

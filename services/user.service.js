@@ -156,6 +156,17 @@ export const getCurrentUser = async (options = {}) => {
     }
 
     const currentUser = users.rows[0]
+
+    if (currentUser.userRole === null) {
+      currentUser.userRole = {
+        role: {
+          name: 'USER',
+          description: 'Normal user',
+          $createdAt: null
+        }
+      }
+    }
+
     if (logAction) {
       logAppwriteCall('users.getCurrentUser', {
         message: 'Get current user success'

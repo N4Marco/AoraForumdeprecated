@@ -102,7 +102,9 @@ const TabsLayout = () => {
           title: 'Moderate',
           headerShown: false,
           href:
-            serverUser.userRole.role.name === 'MODERATOR' ? '/moderate' : null,
+            serverUser.userRole?.role?.name === 'MODERATOR'
+              ? '/moderate'
+              : null,
           tabBarIcon: ({ color, focused, size }) => (
             <TabIcon
               icon={'shield-checkmark'}

@@ -3,73 +3,84 @@ import {
   FlatList,
   RefreshControl,
   Text,
+  TouchableOpacity,
   View
 } from 'react-native'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { router } from 'expo-router'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 
 import { getPendingPosts } from '../../lib/appwrite'
 import ModerationCard from '../../components/ModerationCard'
-import useAppwrite from '../../lib/useAppwrite'
+import usePagination from '../../hooks/usePagination'
 import Toast from 'react-native-toast-message'
 import { Ionicons } from '@expo/vector-icons'
 
+const buildPageRange = (currentPage, totalPages) => {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1)
+  }
+  const delta = 2
+  const inner = []
+  for (
+    let i = Math.max(1, currentPage - delta);
+    i <= Math.min(totalPages, currentPage + delta);
+    i++
+  ) {
+    inner.push(i)
+  }
+  const result = []
+  if (inner[0] > 1) {
+    result.push(1)
+    if (inner[0] > 2) result.push('...')
+  }
+  inner.forEach((p) => result.push(p))
+  if (inner[inner.length - 1] < totalPages) {
+    if (inner[inner.length - 1] < totalPages - 1) result.push('...')
+    result.push(totalPages)
+  }
+  return result
+}
+
 const Moderation = () => {
   const {
-    data: serverPendingPosts,
-    isLoading: isLoadingPendingPosts,
-    error: serverPendingPostsError,
-    refetch: refetchPendingPosts
-  } = useAppwrite(() => getPendingPosts({ limit: 10, offset: 0 }))
-
-  const [localPendingPosts, setLocalPendingPosts] = useState([])
-  const [isRefreshing, setIsRefreshing] = useState(false)
-
-  useEffect(() => {
-    if (!serverPendingPostsError?.message) return
-
-    Toast.show({
-      type: 'error',
-      text1: 'Error',
-      text2: serverPendingPostsError.message
-    })
-  }, [serverPendingPostsError])
+    posts,
+    totalPages,
+    currentPage,
+    isLoading,
+    isRefreshing,
+    error,
+    goToPage,
+    refresh,
+    removePost
+  } = usePagination(
+    ({ offset, pageSize }) => getPendingPosts({ offset, pageSize }),
+    { pageSize: 7 }
+  )
 
   useEffect(() => {
-    setLocalPendingPosts(serverPendingPosts ?? [])
-  }, [serverPendingPosts])
+    if (!error?.message) return
+    Toast.show({ type: 'error', text1: 'Error', text2: error.message })
+  }, [error])
 
   useEffect(() => {
     const subscription = DeviceEventEmitter.addListener(
       'moderation:reviewed',
-      (payload) => {
-        setLocalPendingPosts((prev) =>
-          prev.filter((post) => post.$id !== payload.postId)
-        )
-      }
+      (payload) => removePost(payload.postId)
     )
-
-    return () => {
-      subscription.remove()
-    }
-  }, [])
-
-  const onRefresh = async () => {
-    setIsRefreshing(true)
-    await refetchPendingPosts().finally(() => setIsRefreshing(false))
-  }
+    return () => subscription.remove()
+  }, [removePost])
 
   return (
     <SafeAreaProvider>
       <SafeAreaView className='bg-primary h-full'>
         <FlatList
-          data={localPendingPosts}
+          data={posts}
           style={{ flex: 1 }}
           contentContainerStyle={{
             paddingHorizontal: 18,
             paddingTop: 20,
-            paddingBottom: 30
+            paddingBottom: 16
           }}
           keyExtractor={(item) => item.$id}
           renderItem={({ item }) => (
@@ -97,10 +108,11 @@ const Moderation = () => {
           )}
           ListEmptyComponent={() => (
             <View className='px-4 pb-12 justify-center'>
-              {isLoadingPendingPosts ? (
+              {isLoading ? (
                 <View>
-                  <View className='h-24 rounded-2xl bg-black-200 mb-3' />
-                  <View className='h-24 rounded-2xl bg-black-200' />
+                  <View className='h-16 rounded-2xl bg-black-200 mb-3' />
+                  <View className='h-16 rounded-2xl bg-black-200 mb-3' />
+                  <View className='h-16 rounded-2xl bg-black-200' />
                 </View>
               ) : (
                 <View className='bg-black-100 border border-black-200 rounded-2xl p-6 items-center'>
@@ -114,27 +126,70 @@ const Moderation = () => {
               )}
             </View>
           )}
-          // ListFooterComponent={
-          // <></>
-          // isLoadingMore ? (
-          //   <View className='px-4 pb-8'>
-          //     <View className='h-16 rounded-2xl bg-black-200' />
-          //   </View>
-          // ) : !isLoading && !hasMore && serverPendingPosts.length > 0 ? (
-          //   <View className='px-4 pb-8'>
-          //     <Text className='text-xs text-gray-200'>
-          //       No more pending posts. Pull to refresh.
-          //     </Text>
-          //   </View>
-          // ) : null
-          // }
-          // onEndReached={() => {
-          //   if (!hasMore || isLoading || refreshing) return
-          //   fetchPendingPosts()
-          // }}
-          // onEndReachedThreshold={0.4}
+          ListFooterComponent={() => {
+            if (isLoading || totalPages <= 1) return null
+            const pageRange = buildPageRange(currentPage, totalPages)
+            return (
+              <View className='flex-row items-center justify-center mt-6 mb-2'>
+                <TouchableOpacity
+                  onPress={() => goToPage(currentPage - 1)}
+                  disabled={currentPage === 1 || isLoading}
+                  activeOpacity={0.7}
+                  className={`w-8 h-8 items-center justify-center rounded-lg border border-black-200 mr-1 ${
+                    currentPage === 1 ? 'opacity-40' : ''
+                  }`}
+                >
+                  <Ionicons name='chevron-back' size={16} color='#CDCDE0' />
+                </TouchableOpacity>
+
+                {pageRange.map((page, idx) =>
+                  page === '...' ? (
+                    <View
+                      key={`ellipsis-${idx}`}
+                      className='w-8 h-8 items-center justify-center mx-0.5'
+                    >
+                      <Text className='text-gray-100 text-xs'>…</Text>
+                    </View>
+                  ) : (
+                    <TouchableOpacity
+                      key={page}
+                      onPress={() => goToPage(page)}
+                      disabled={isLoading}
+                      activeOpacity={0.7}
+                      className={`w-8 h-8 items-center justify-center rounded-lg border mx-0.5 ${
+                        page === currentPage
+                          ? 'border-secondary bg-secondary'
+                          : 'border-black-200'
+                      }`}
+                    >
+                      <Text
+                        className={`text-xs font-psemibold ${
+                          page === currentPage
+                            ? 'text-primary'
+                            : 'text-gray-100'
+                        }`}
+                      >
+                        {page}
+                      </Text>
+                    </TouchableOpacity>
+                  )
+                )}
+
+                <TouchableOpacity
+                  onPress={() => goToPage(currentPage + 1)}
+                  disabled={currentPage === totalPages || isLoading}
+                  activeOpacity={0.7}
+                  className={`w-8 h-8 items-center justify-center rounded-lg border border-black-200 ml-1 ${
+                    currentPage === totalPages ? 'opacity-40' : ''
+                  }`}
+                >
+                  <Ionicons name='chevron-forward' size={16} color='#CDCDE0' />
+                </TouchableOpacity>
+              </View>
+            )
+          }}
           refreshControl={
-            <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} />
+            <RefreshControl refreshing={isRefreshing} onRefresh={refresh} />
           }
         />
       </SafeAreaView>
