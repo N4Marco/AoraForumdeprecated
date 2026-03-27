@@ -79,20 +79,20 @@ const useInfiniteScroll = (fetchFn, options = {}) => {
     setError(null)
 
     try {
-      const posts = await fetchFnRef.current({
+      const serverPosts = await fetchFnRef.current({
         cursor: cursorRef.current,
         pageSize: pageSizeRef.current
       })
       if (!isMountedRef.current) return
 
-      if (!Array.isArray(posts) || posts.length === 0) {
+      if (!Array.isArray(serverPosts) || serverPosts.length === 0) {
         setHasMore(false)
         cursorRef.current = null
         return
       }
 
-      const nextCursor = getNextCursor(posts, pageSizeRef.current)
-      setPosts((prev) => [...prev, ...posts])
+      const nextCursor = getNextCursor(serverPosts, pageSizeRef.current)
+      setPosts((prev) => [...prev, ...serverPosts])
       cursorRef.current = nextCursor
       setHasMore(nextCursor !== null)
     } catch (err) {

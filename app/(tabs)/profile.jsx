@@ -301,14 +301,6 @@ const Profile = () => {
           keyExtractor={(item) => item.$id}
           onEndReached={loadMorePosts}
           onEndReachedThreshold={0.5}
-          ListFooterComponent={() =>
-            isPostsFetchingMore ? (
-              <View className='pb-2'>
-                <View className='h-24 rounded-2xl bg-black-200 mb-3' />
-                <View className='h-24 rounded-2xl bg-black-200' />
-              </View>
-            ) : null
-          }
           renderItem={({ item }) =>
             pendingDeletedPostIds.has(item.$id) ? (
               <View className='mb-6'>
@@ -516,6 +508,14 @@ const Profile = () => {
               </View>
             </View>
           )}
+          ListFooterComponent={() =>
+            isPostsFetchingMore ? (
+              <View className='pb-2'>
+                <View className='h-24 rounded-2xl bg-black-200 mb-3' />
+                <View className='h-24 rounded-2xl bg-black-200' />
+              </View>
+            ) : null
+          }
           ListEmptyComponent={() => (
             <View className='px-4'>
               {isPostsLoading ? (

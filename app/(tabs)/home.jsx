@@ -61,14 +61,6 @@ const Home = () => {
           )}
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
-          ListFooterComponent={() =>
-            isFetchingMore ? (
-              <View className='px-4 pb-2'>
-                <View className='h-24 rounded-2xl bg-black-200 mb-3' />
-                <View className='h-24 rounded-2xl bg-black-200' />
-              </View>
-            ) : null
-          }
           ListHeaderComponent={() => (
             <View className='flex mb-4'>
               <View className='flex justify-between items-start flex-row mb-4'>
@@ -100,6 +92,14 @@ const Home = () => {
               ) : null}
             </View>
           )}
+          ListFooterComponent={() =>
+            isFetchingMore ? (
+              <View className='px-4 pb-2'>
+                <View className='h-24 rounded-2xl bg-black-200 mb-3' />
+                <View className='h-24 rounded-2xl bg-black-200' />
+              </View>
+            ) : null
+          }
           ListEmptyComponent={() => (
             <View className='px-4'>
               {isLoading ? (

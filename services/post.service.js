@@ -124,7 +124,7 @@ const listPendingPosts = async ({
       })
     }
 
-    return { posts: response.rows, total: response.total ?? 0 }
+    return { serverPosts: response.rows, total: response.total ?? 0 }
   } catch (error) {
     if (logAction) {
       logAppwriteCall('posts.getPendingPosts', {
@@ -137,17 +137,17 @@ const listPendingPosts = async ({
 
 export const getPostsInHome = async ({ cursor, pageSize } = {}) => {
   try {
-    const posts = await listPublishedPosts({
+    const serverPosts = await listPublishedPosts({
       limit: pageSize,
       cursor,
       options: { logAction: false }
     })
 
     logAppwriteCall('posts.getPostsInHome', {
-      length: posts.length
+      length: serverPosts.length
     })
 
-    return posts
+    return serverPosts
   } catch (error) {
     logAppwriteCall('posts.getPostsInHome', {
       error: error.message
@@ -198,17 +198,17 @@ export const getPostsInProfile = async (
 
 export const getPendingPosts = async ({ offset = 0, pageSize = 7 } = {}) => {
   try {
-    const { posts, total } = await listPendingPosts({
+    const { serverPosts, total } = await listPendingPosts({
       limit: pageSize,
       offset,
       options: { logAction: false }
     })
 
     logAppwriteCall('posts.getPendingPosts', {
-      length: posts.length
+      length: serverPosts.length
     })
 
-    return { posts, total }
+    return { serverPosts, total }
   } catch (error) {
     logAppwriteCall('posts.getPendingPosts', {
       error: error.message

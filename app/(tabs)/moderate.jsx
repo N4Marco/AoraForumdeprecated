@@ -10,7 +10,7 @@ import { useEffect } from 'react'
 import { router } from 'expo-router'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 
-import { getPendingPosts } from '../../lib/appwrite'
+import { getPendingPosts } from '../../services/post.service'
 import ModerationCard from '../../components/ModerationCard'
 import usePagination from '../../hooks/usePagination'
 import Toast from 'react-native-toast-message'
