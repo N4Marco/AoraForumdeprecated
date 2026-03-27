@@ -33,6 +33,7 @@ import Toast from 'react-native-toast-message'
 import { useEffect, useState } from 'react'
 import { setStringAsync } from 'expo-clipboard'
 import usePostVote from '../../hooks/usePostVote'
+import useInfiniteScroll from '../../hooks/useInfiniteScroll'
 import useAppwrite from '../../lib/useAppwrite'
 
 const Profile = () => {
@@ -45,13 +46,19 @@ const Profile = () => {
     }
   )
   const {
-    data: serverPosts,
+    posts,
     error: serverPostsError,
     isLoading: isPostsLoading,
-    refetch: refetchPosts
-  } = useAppwrite(() => getPostsInProfile(serverUser.$id, 3, 0))
+    isFetchingMore: isPostsFetchingMore,
+    loadMore: loadMorePosts,
+    reset: resetPosts
+  } = useInfiniteScroll(
+    ({ cursor, pageSize }) =>
+      getPostsInProfile(serverUser.$id, { cursor, pageSize }),
+    { pageSize: 10, deps: [serverUser?.$id] }
+  )
 
-  const { localPosts, handleVotePost } = usePostVote(serverPosts)
+  const { votablePosts, handleVotePost } = usePostVote(posts)
 
   const [isRefreshingProfile, setIsRefreshingProfile] = useState(false)
   const [isRefreshingPosts, setIsRefreshingPosts] = useState(false)
@@ -227,7 +234,7 @@ const Profile = () => {
       setIsRefreshingProfile(false)
     })
 
-    refetchPosts().finally(() => {
+    resetPosts().finally(() => {
       setIsRefreshingPosts(false)
     })
   }
@@ -239,6 +246,7 @@ const Profile = () => {
     try {
       await deletePost({ postId })
       markPostPendingDeletion(postId)
+      resetPosts()
       await refetchProfile()
 
       Toast.show({
@@ -284,13 +292,15 @@ const Profile = () => {
     <SafeAreaProvider>
       <SafeAreaView className='bg-primary h-full'>
         <FlatList
-          data={localPosts}
+          data={votablePosts}
           contentContainerStyle={{
             paddingHorizontal: 18,
             paddingTop: 20,
             paddingBottom: 30
           }}
           keyExtractor={(item) => item.$id}
+          onEndReached={loadMorePosts}
+          onEndReachedThreshold={0.5}
           renderItem={({ item }) =>
             pendingDeletedPostIds.has(item.$id) ? (
               <View className='mb-6'>
@@ -326,7 +336,9 @@ const Profile = () => {
                   <Feather name='edit-2' size={20} color='#CDCDE0' />
                 </TouchableOpacity>
 
-                <ProfileRoleInfoCard role={serverUser.userRole.role} />
+                <ProfileRoleInfoCard
+                  role={serverUser?.userRole?.role ?? null}
+                />
 
                 <TouchableOpacity
                   className='w-10 h-10 items-center justify-center'
@@ -496,6 +508,14 @@ const Profile = () => {
               </View>
             </View>
           )}
+          ListFooterComponent={() =>
+            isPostsFetchingMore ? (
+              <View className='pb-2'>
+                <View className='h-24 rounded-2xl bg-black-200 mb-3' />
+                <View className='h-24 rounded-2xl bg-black-200' />
+              </View>
+            ) : null
+          }
           ListEmptyComponent={() => (
             <View className='px-4'>
               {isPostsLoading ? (

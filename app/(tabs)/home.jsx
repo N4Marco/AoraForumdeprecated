@@ -11,36 +11,37 @@ import CustomButton from '../../components/CustomButton'
 
 import { getPostsInHome } from '../../lib/appwrite'
 import usePostVote from '../../hooks/usePostVote'
+import useInfiniteScroll from '../../hooks/useInfiniteScroll'
 import { useGlobalContext } from '../../hooks/GlobalProvider'
 import { router } from 'expo-router'
 import Toast from 'react-native-toast-message'
-import useAppwrite from '../../lib/useAppwrite'
 
 const Home = () => {
   const { serverUser } = useGlobalContext()
-  const {
-    data: serverPosts,
-    error: serverPostsError,
-    isLoading,
-    refetch
-  } = useAppwrite(() => getPostsInHome(10, 0))
-  const { localPosts, handleVotePost } = usePostVote(serverPosts)
+  const { posts, error, isLoading, isFetchingMore, loadMore, reset } =
+    useInfiniteScroll(
+      ({ cursor, pageSize }) => getPostsInHome({ cursor, pageSize }),
+      {
+        pageSize: 10
+      }
+    )
+  const { votablePosts, handleVotePost } = usePostVote(posts)
 
   useEffect(() => {
-    if (!serverPostsError?.message) return
+    if (!error?.message) return
 
     Toast.show({
       type: 'error',
       text1: 'Error',
-      text2: serverPostsError.message
+      text2: error.message
     })
-  }, [serverPostsError])
+  }, [error])
 
   const [refreshing, setRefreshing] = useState(false)
 
   const onRefresh = async () => {
     setRefreshing(true)
-    await refetch()
+    await reset()
     setRefreshing(false)
   }
 
@@ -48,7 +49,7 @@ const Home = () => {
     <SafeAreaProvider>
       <SafeAreaView className='bg-primary h-full'>
         <FlatList
-          data={localPosts}
+          data={votablePosts}
           contentContainerStyle={{
             paddingHorizontal: 18,
             paddingTop: 20,
@@ -58,6 +59,8 @@ const Home = () => {
           renderItem={({ item }) => (
             <PostCard post={item} onVotePost={handleVotePost} showVote />
           )}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.5}
           ListHeaderComponent={() => (
             <View className='flex mb-4'>
               <View className='flex justify-between items-start flex-row mb-4'>
@@ -89,6 +92,14 @@ const Home = () => {
               ) : null}
             </View>
           )}
+          ListFooterComponent={() =>
+            isFetchingMore ? (
+              <View className='px-4 pb-2'>
+                <View className='h-24 rounded-2xl bg-black-200 mb-3' />
+                <View className='h-24 rounded-2xl bg-black-200' />
+              </View>
+            ) : null
+          }
           ListEmptyComponent={() => (
             <View className='px-4'>
               {isLoading ? (

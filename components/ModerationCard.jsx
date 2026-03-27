@@ -1,19 +1,15 @@
 import { Image, Pressable, Text, View } from 'react-native'
 import { formatDateTime } from '../utils/datetime'
 import { parseContentRaw } from '../utils/contentRaw'
-import useAppwrite from '../lib/useAppwrite'
 import { getFilePreviewUrl } from '../services/post.service'
 
 const ModerationCard = ({ item, onPress }) => {
-  const title = item.title || 'Untitled post'
-  const date = formatDateTime(item.$createdAt) || 'Unknown date'
+  // Tìm block đầu tiên tìm được mà có image để làm thumbnail
   const firstImageId =
     parseContentRaw(item.contentRaw).blocks.find(
       (block) => block.type === 'image'
     )?.fileId ?? null
-  const { data: firstImageUrl } = useAppwrite(() =>
-    getFilePreviewUrl(firstImageId)
-  )
+  const firstImageUrl = firstImageId ? getFilePreviewUrl(firstImageId) : null
 
   return (
     <Pressable
@@ -36,7 +32,7 @@ const ModerationCard = ({ item, onPress }) => {
             numberOfLines={1}
             ellipsizeMode='tail'
           >
-            {title}
+            {item.title}
           </Text>
           <Text
             className='text-xs text-gray-200 mt-2'
@@ -44,7 +40,7 @@ const ModerationCard = ({ item, onPress }) => {
             ellipsizeMode='tail'
           >
             <Text className='font-pbold text-secondary'>Upload time:</Text>{' '}
-            <Text>{date}</Text>
+            <Text>{formatDateTime(item.$createdAt)}</Text>
           </Text>
         </View>
       </View>

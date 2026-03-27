@@ -17,7 +17,7 @@ import { getAccount } from './user.service'
 
 const buildPublishedPostsQueries = ({
   limit,
-  offset,
+  cursor = null,
   extraQueries = []
 } = {}) => {
   const queries = [
@@ -35,14 +35,13 @@ const buildPublishedPostsQueries = ({
   ]
 
   queries.push(Query.limit(limit))
-  queries.push(Query.offset(offset))
-
+  if (cursor) queries.push(Query.cursorAfter(cursor))
   return queries
 }
 
 const buildPendingPostsQueries = ({
   limit,
-  offset,
+  offset = 0,
   extraQueries = []
 } = {}) => {
   const queries = [
@@ -66,7 +65,7 @@ const buildPendingPostsQueries = ({
 
 const listPublishedPosts = async ({
   limit,
-  offset,
+  cursor,
   extraQueries = [],
   options = {}
 } = {}) => {
@@ -78,7 +77,7 @@ const listPublishedPosts = async ({
       tableId: postsPublicCollectionId,
       queries: buildPublishedPostsQueries({
         limit,
-        offset,
+        cursor,
         extraQueries
       })
     })
@@ -102,7 +101,7 @@ const listPublishedPosts = async ({
 
 const listPendingPosts = async ({
   limit,
-  offset,
+  offset = 0,
   extraQueries = [],
   options = {}
 } = {}) => {
@@ -125,7 +124,7 @@ const listPendingPosts = async ({
       })
     }
 
-    return response.rows
+    return { serverPosts: response.rows, total: response.total ?? 0 }
   } catch (error) {
     if (logAction) {
       logAppwriteCall('posts.getPendingPosts', {
@@ -136,19 +135,19 @@ const listPendingPosts = async ({
   }
 }
 
-export const getPostsInHome = async (limit, offset) => {
+export const getPostsInHome = async ({ cursor, pageSize } = {}) => {
   try {
-    const posts = await listPublishedPosts({
-      limit,
-      offset,
+    const serverPosts = await listPublishedPosts({
+      limit: pageSize,
+      cursor,
       options: { logAction: false }
     })
 
     logAppwriteCall('posts.getPostsInHome', {
-      length: posts.length
+      length: serverPosts.length
     })
 
-    return posts
+    return serverPosts
   } catch (error) {
     logAppwriteCall('posts.getPostsInHome', {
       error: error.message
@@ -157,7 +156,10 @@ export const getPostsInHome = async (limit, offset) => {
   }
 }
 
-export const getPostsInProfile = async (userId, limit, offset) => {
+export const getPostsInProfile = async (
+  userId,
+  { cursor = null, pageSize = 10 } = {}
+) => {
   const queries = [
     Query.equal('creator', userId),
     Query.select([
@@ -169,9 +171,10 @@ export const getPostsInProfile = async (userId, limit, offset) => {
       'topic.name'
     ]),
     Query.orderDesc('$createdAt'),
-    Query.limit(limit),
-    Query.offset(offset)
+    Query.limit(pageSize)
   ]
+
+  if (cursor) queries.push(Query.cursorAfter(cursor))
 
   try {
     const response = await tablesDB.listRows({
@@ -193,18 +196,19 @@ export const getPostsInProfile = async (userId, limit, offset) => {
   }
 }
 
-export const getPendingPosts = async ({ limit, offset } = {}) => {
+export const getPendingPosts = async ({ offset = 0, pageSize = 7 } = {}) => {
   try {
-    const posts = await listPendingPosts({
-      limit,
-      offset
+    const { serverPosts, total } = await listPendingPosts({
+      limit: pageSize,
+      offset,
+      options: { logAction: false }
     })
 
     logAppwriteCall('posts.getPendingPosts', {
-      length: posts.length
+      length: serverPosts.length
     })
 
-    return posts
+    return { serverPosts, total }
   } catch (error) {
     logAppwriteCall('posts.getPendingPosts', {
       error: error.message
@@ -385,9 +389,6 @@ const isAllowedPostMedia = (asset) =>
 
 const getPostMediaSize = (asset) => asset.fileSize
 
-export const getPostMediaViewUrl = (fileId) =>
-  storage.getFileViewURL(storageId, fileId).toString()
-
 const isPostMediaBlock = (block = {}) =>
   block?.type === 'image' || block?.type === 'video'
 
@@ -449,6 +450,9 @@ const cleanupUploadedPostMedias = async (uploadedMedias = []) => {
 //  "uri": "file:///var/mobile/Containers/Data/Application/A136EE7A-D420-4F16-823B-50F06A40CC01/Library/Caches/ExponentExperienceData/@uni7mau/aorahomework/ImagePicker/F41FC06E-E767-4620-B35D-C7C0440C9901.MOV",
 //  "width": 2160
 // }
+
+export const getPostMediaViewUrl = (fileId) =>
+  storage.getFileViewURL(storageId, fileId).toString()
 
 export const getFilePreviewUrl = (fileId) =>
   storage.getFilePreviewURL(storageId, fileId).toString()

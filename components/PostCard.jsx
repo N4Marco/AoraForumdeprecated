@@ -83,9 +83,10 @@ const InlineVideoBlock = ({ url }) => {
       <VideoView
         player={player}
         style={{ width: '100%', height: '100%' }}
+        fullscreenOptions={{ enable: true }}
         contentFit='contain'
-        nativeControls
         surfaceType='textureView'
+        allowsPictureInPicture
       />
     </View>
   )
@@ -204,7 +205,7 @@ const PostCard = ({
 
   return (
     <View className='mb-6'>
-      <View className='bg-black-100 rounded-2xl p-4 border border-black-200'>
+      <View className='bg-black-100 rounded-2xl p-6 border border-black-200'>
         <View className='flex-row items-center'>
           <View className='w-10 h-10 rounded-lg border border-secondary justify-center items-center p-0.5'>
             {post.creator?.avatar ? (

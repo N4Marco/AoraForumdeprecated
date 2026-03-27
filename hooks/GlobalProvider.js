@@ -11,30 +11,25 @@ const GlobalProvider = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
-    let isCancelled = false
+    let cancelled = false
 
-    getCurrentUser()
-      .then((res) => {
-        if (isCancelled) return
-        if (res) {
-          setIsLoggedIn(true)
-          setServerUser(res)
-        } else {
-          setIsLoggedIn(false)
-          setServerUser(null)
-        }
-      })
-      .catch((error) => {
-        if (isCancelled) return
+    const init = async () => {
+      try {
+        const user = await getCurrentUser()
+        if (cancelled) return
+        setIsLoggedIn(!!user)
+        setServerUser(user ?? null)
+      } catch (error) {
+        if (cancelled) return
         console.log(error)
-      })
-      .finally(() => {
-        if (isCancelled) return
-        setIsLoading(false)
-      })
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
+    }
 
+    init()
     return () => {
-      isCancelled = true
+      cancelled = true
     }
   }, [])
 
