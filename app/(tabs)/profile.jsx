@@ -54,7 +54,11 @@ const Profile = () => {
     reset: resetPosts
   } = useInfiniteScroll(
     ({ cursor, pageSize }) =>
-      getPostsInProfile(serverUser.$id, { cursor, pageSize }),
+      getPostsInProfile(serverUser.$id, {
+        cursor,
+        pageSize,
+        currentUserId: serverUser.$id
+      }),
     { pageSize: 10, deps: [serverUser?.$id] }
   )
 
@@ -246,7 +250,7 @@ const Profile = () => {
     try {
       await deletePost({ postId })
       markPostPendingDeletion(postId)
-      resetPosts()
+      // resetPosts()
       await refetchProfile()
 
       Toast.show({

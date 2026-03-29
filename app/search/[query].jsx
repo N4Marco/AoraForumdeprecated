@@ -12,14 +12,16 @@ import usePostVote from '../../hooks/usePostVote'
 import { useLocalSearchParams } from 'expo-router'
 import PostCard from '../../components/PostCard'
 import useAppwrite from '../../lib/useAppwrite'
+import { useGlobalContext } from '../../hooks/GlobalProvider'
 
 const Search = () => {
   const { query } = useLocalSearchParams()
+  const { serverUser } = useGlobalContext()
   const {
     data: serverPosts,
     error: searchError,
     isLoading
-  } = useAppwrite(() => searchPosts(query), {
+  } = useAppwrite(() => searchPosts(query, { currentUserId: serverUser?.$id }), {
     autoFetch: Boolean(query),
     deps: [query]
   })

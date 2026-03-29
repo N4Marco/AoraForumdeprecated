@@ -20,7 +20,8 @@ const Home = () => {
   const { serverUser } = useGlobalContext()
   const { posts, error, isLoading, isFetchingMore, loadMore, reset } =
     useInfiniteScroll(
-      ({ cursor, pageSize }) => getPostsInHome({ cursor, pageSize }),
+      ({ cursor, pageSize }) =>
+        getPostsInHome({ cursor, pageSize, currentUserId: serverUser?.$id }),
       {
         pageSize: 10
       }
