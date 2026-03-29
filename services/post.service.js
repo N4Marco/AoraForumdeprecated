@@ -10,10 +10,38 @@ import {
   storage,
   storageId,
   tablesDB,
-  topicsPublicCollectionId
+  topicsPublicCollectionId,
+  usersPublicCollectionId
 } from '../lib/appwrite.client'
 import { parseContentRaw } from '../utils/contentRaw'
 import { getAccount } from './user.service'
+
+const getUserVotesMap = async (userId) => {
+  if (!userId) return {}
+  try {
+    const response = await tablesDB.listRows({
+      databaseId,
+      tableId: usersPublicCollectionId,
+      queries: [
+        Query.equal('$id', userId),
+        Query.select(['$id', 'votes.$id', 'votes.voteValue', 'votes.post']),
+        Query.limit(1)
+      ]
+    })
+    const votes = response.rows[0]?.votes
+    if (!Array.isArray(votes)) return {}
+
+    return votes.reduce((map, v) => {
+      map[v.post] = v.voteValue === 1 ? 'upVote' : 'downVote'
+      return map
+    }, {})
+  } catch {
+    return {}
+  }
+}
+
+const mergeUserVotes = (posts, votesMap) =>
+  posts.map((p) => ({ ...p, userVote: votesMap[p.$id] ?? null }))
 
 const buildPublishedPostsQueries = ({
   limit,
@@ -66,37 +94,31 @@ const buildPendingPostsQueries = ({
 const listPublishedPosts = async ({
   limit,
   cursor,
+  currentUserId = null,
   extraQueries = [],
   options = {}
 } = {}) => {
   const { logAction = true } = options
 
-  try {
-    const response = await tablesDB.listRows({
-      databaseId: databaseId,
-      tableId: postsPublicCollectionId,
-      queries: buildPublishedPostsQueries({
-        limit,
-        cursor,
-        extraQueries
-      })
+  const response = await tablesDB.listRows({
+    databaseId: databaseId,
+    tableId: postsPublicCollectionId,
+    queries: buildPublishedPostsQueries({
+      limit,
+      cursor,
+      extraQueries
     })
+  })
 
-    if (logAction) {
-      logAppwriteCall('posts.listPublishedPosts', {
-        length: response.rows.length
-      })
-    }
-
-    return response.rows
-  } catch (error) {
-    if (logAction) {
-      logAppwriteCall('posts.listPublishedPosts', {
-        error: error.message
-      })
-    }
-    throw new Error('Failed to load posts')
+  if (logAction) {
+    logAppwriteCall('posts.listPublishedPosts', {
+      length: response.rows.length
+    })
   }
+
+  if (!currentUserId) return response.rows
+  const votesMap = await getUserVotesMap(currentUserId)
+  return mergeUserVotes(response.rows, votesMap)
 }
 
 const listPendingPosts = async ({
@@ -107,39 +129,31 @@ const listPendingPosts = async ({
 } = {}) => {
   const { logAction = true } = options
 
-  try {
-    const response = await tablesDB.listRows({
-      databaseId: databaseId,
-      tableId: postsPublicCollectionId,
-      queries: buildPendingPostsQueries({
-        limit,
-        offset,
-        extraQueries
-      })
+  const response = await tablesDB.listRows({
+    databaseId: databaseId,
+    tableId: postsPublicCollectionId,
+    queries: buildPendingPostsQueries({
+      limit,
+      offset,
+      extraQueries
     })
+  })
 
-    if (logAction) {
-      logAppwriteCall('posts.getPendingPosts', {
-        length: response.rows.length
-      })
-    }
-
-    return { serverPosts: response.rows, total: response.total ?? 0 }
-  } catch (error) {
-    if (logAction) {
-      logAppwriteCall('posts.getPendingPosts', {
-        error: error.message
-      })
-    }
-    throw new Error('Failed to load pending posts')
+  if (logAction) {
+    logAppwriteCall('posts.getPendingPosts', {
+      length: response.rows.length
+    })
   }
+
+  return { serverPosts: response.rows, total: response.total ?? 0 }
 }
 
-export const getPostsInHome = async ({ cursor, pageSize } = {}) => {
+export const getPostsInHome = async ({ cursor, pageSize, currentUserId } = {}) => {
   try {
     const serverPosts = await listPublishedPosts({
       limit: pageSize,
       cursor,
+      currentUserId,
       options: { logAction: false }
     })
 
@@ -158,7 +172,7 @@ export const getPostsInHome = async ({ cursor, pageSize } = {}) => {
 
 export const getPostsInProfile = async (
   userId,
-  { cursor = null, pageSize = 10 } = {}
+  { cursor = null, pageSize = 10, currentUserId = null } = {}
 ) => {
   const queries = [
     Query.equal('creator', userId),
@@ -187,7 +201,10 @@ export const getPostsInProfile = async (
       length: response.rows.length
     })
 
-    return response.rows
+    if (!currentUserId) return response.rows
+    const votesMap = await getUserVotesMap(currentUserId)
+    console.log('Merged: ', mergeUserVotes(response.rows, votesMap))
+    return mergeUserVotes(response.rows, votesMap)
   } catch (error) {
     logAppwriteCall('posts.getPostsInProfile', {
       error: error.message
@@ -330,18 +347,20 @@ export const votePost = async ({ postId, action }) => {
   }
 }
 
-export const searchPosts = async (key) => {
+export const searchPosts = async (key, { currentUserId = null } = {}) => {
   try {
-    const posts = await listPublishedPosts({
+    const serverPosts = await listPublishedPosts({
       limit: 100,
-      extraQueries: [Query.search('title', key)]
+      currentUserId,
+      extraQueries: [Query.search('title', key)],
+      options: { logAction: false }
     })
 
     logAppwriteCall('posts.searchPosts', {
-      length: posts.length
+      length: serverPosts.length
     })
 
-    return posts
+    return serverPosts
   } catch (error) {
     logAppwriteCall('posts.searchPosts', {
       error: error.message

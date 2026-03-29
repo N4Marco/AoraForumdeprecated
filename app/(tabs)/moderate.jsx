@@ -80,7 +80,8 @@ const Moderation = () => {
           contentContainerStyle={{
             paddingHorizontal: 18,
             paddingTop: 20,
-            paddingBottom: 16
+            paddingBottom: 16,
+            ...(posts.length === 0 && { flexGrow: 1 })
           }}
           keyExtractor={(item) => item.$id}
           renderItem={({ item }) => (
@@ -107,7 +108,7 @@ const Moderation = () => {
             </View>
           )}
           ListEmptyComponent={() => (
-            <View className='px-4 pb-12 justify-center'>
+            <View className='flex-1 justify-center'>
               {isLoading ? (
                 <View>
                   <View className='h-16 rounded-2xl bg-black-200 mb-3' />
@@ -115,7 +116,7 @@ const Moderation = () => {
                   <View className='h-16 rounded-2xl bg-black-200' />
                 </View>
               ) : (
-                <View className='bg-black-100 border border-black-200 rounded-2xl p-6 items-center'>
+                <View className='h-80 bg-black-100 border border-black-200 rounded-2xl p-6 items-center justify-center'>
                   <Text className='text-white font-psemibold text-base'>
                     No pending posts
                   </Text>

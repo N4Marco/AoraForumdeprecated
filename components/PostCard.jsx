@@ -79,7 +79,7 @@ const InlineVideoBlock = ({ url }) => {
   }, [player, url])
 
   return (
-    <View className='relative w-full h-80 rounded-xl mt-2 overflow-hidden bg-black-200 border border-black-200'>
+    <View className='relative w-full aspect-video rounded-xl mt-2 overflow-hidden bg-black-200 border border-black-200'>
       <VideoView
         player={player}
         style={{ width: '100%', height: '100%' }}
@@ -99,7 +99,7 @@ const InlineImageBlock = ({ url }) => {
     <>
       <TouchableOpacity
         activeOpacity={0.85}
-        className='w-full h-80 rounded-xl mt-2 overflow-hidden bg-black-200 border border-black-200'
+        className='w-full aspect-square rounded-xl mt-2 overflow-hidden bg-black-200 border border-black-200'
         onPress={() => setIsViewerVisible(true)}
       >
         <Image

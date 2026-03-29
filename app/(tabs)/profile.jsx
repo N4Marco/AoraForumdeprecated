@@ -54,7 +54,11 @@ const Profile = () => {
     reset: resetPosts
   } = useInfiniteScroll(
     ({ cursor, pageSize }) =>
-      getPostsInProfile(serverUser.$id, { cursor, pageSize }),
+      getPostsInProfile(serverUser.$id, {
+        cursor,
+        pageSize,
+        currentUserId: serverUser.$id
+      }),
     { pageSize: 10, deps: [serverUser?.$id] }
   )
 
@@ -246,7 +250,7 @@ const Profile = () => {
     try {
       await deletePost({ postId })
       markPostPendingDeletion(postId)
-      resetPosts()
+      // resetPosts()
       await refetchProfile()
 
       Toast.show({
@@ -326,7 +330,7 @@ const Profile = () => {
             )
           }
           ListHeaderComponent={() => (
-            <View className='w-full my-6'>
+            <View className='w-full mb-6'>
               <View className='w-full flex-row items-center mb-4'>
                 <TouchableOpacity
                   className='w-10 h-10 items-center justify-center'
@@ -483,13 +487,6 @@ const Profile = () => {
                 {/* )} */}
               </View>
               {/* )} */}
-
-              {isPostsLoading ? (
-                <View className='w-full mt-4'>
-                  <View className='h-28 rounded-2xl bg-black-200 mb-3' />
-                  <View className='h-28 rounded-2xl bg-black-200' />
-                </View>
-              ) : null}
 
               <View className='w-full mt-5 flex-row'>
                 {userStats.map((stat, index) => (
