@@ -71,32 +71,23 @@ const listPublishedPosts = async ({
 } = {}) => {
   const { logAction = true } = options
 
-  try {
-    const response = await tablesDB.listRows({
-      databaseId: databaseId,
-      tableId: postsPublicCollectionId,
-      queries: buildPublishedPostsQueries({
-        limit,
-        cursor,
-        extraQueries
-      })
+  const response = await tablesDB.listRows({
+    databaseId: databaseId,
+    tableId: postsPublicCollectionId,
+    queries: buildPublishedPostsQueries({
+      limit,
+      cursor,
+      extraQueries
     })
+  })
 
-    if (logAction) {
-      logAppwriteCall('posts.listPublishedPosts', {
-        length: response.rows.length
-      })
-    }
-
-    return response.rows
-  } catch (error) {
-    if (logAction) {
-      logAppwriteCall('posts.listPublishedPosts', {
-        error: error.message
-      })
-    }
-    throw new Error('Failed to load posts')
+  if (logAction) {
+    logAppwriteCall('posts.listPublishedPosts', {
+      length: response.rows.length
+    })
   }
+
+  return response.rows
 }
 
 const listPendingPosts = async ({
@@ -107,32 +98,23 @@ const listPendingPosts = async ({
 } = {}) => {
   const { logAction = true } = options
 
-  try {
-    const response = await tablesDB.listRows({
-      databaseId: databaseId,
-      tableId: postsPublicCollectionId,
-      queries: buildPendingPostsQueries({
-        limit,
-        offset,
-        extraQueries
-      })
+  const response = await tablesDB.listRows({
+    databaseId: databaseId,
+    tableId: postsPublicCollectionId,
+    queries: buildPendingPostsQueries({
+      limit,
+      offset,
+      extraQueries
     })
+  })
 
-    if (logAction) {
-      logAppwriteCall('posts.getPendingPosts', {
-        length: response.rows.length
-      })
-    }
-
-    return { serverPosts: response.rows, total: response.total ?? 0 }
-  } catch (error) {
-    if (logAction) {
-      logAppwriteCall('posts.getPendingPosts', {
-        error: error.message
-      })
-    }
-    throw new Error('Failed to load pending posts')
+  if (logAction) {
+    logAppwriteCall('posts.getPendingPosts', {
+      length: response.rows.length
+    })
   }
+
+  return { serverPosts: response.rows, total: response.total ?? 0 }
 }
 
 export const getPostsInHome = async ({ cursor, pageSize } = {}) => {
@@ -332,16 +314,16 @@ export const votePost = async ({ postId, action }) => {
 
 export const searchPosts = async (key) => {
   try {
-    const posts = await listPublishedPosts({
+    const serverPosts = await listPublishedPosts({
       limit: 100,
       extraQueries: [Query.search('title', key)]
-    })
+    }, { logAction: false })
 
     logAppwriteCall('posts.searchPosts', {
-      length: posts.length
+      length: serverPosts.length
     })
 
-    return posts
+    return serverPosts
   } catch (error) {
     logAppwriteCall('posts.searchPosts', {
       error: error.message

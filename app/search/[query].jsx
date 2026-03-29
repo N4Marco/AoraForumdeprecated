@@ -16,14 +16,14 @@ import useAppwrite from '../../lib/useAppwrite'
 const Search = () => {
   const { query } = useLocalSearchParams()
   const {
-    serverData: serverPosts,
+    data: serverPosts,
     error: searchError,
     isLoading
   } = useAppwrite(() => searchPosts(query), {
     autoFetch: Boolean(query),
     deps: [query]
   })
-  const { localPosts, handleVotePost } = usePostVote(serverPosts)
+  const { votablePosts, handleVotePost } = usePostVote(serverPosts)
 
   useEffect(() => {
     if (!searchError?.message) return
@@ -38,18 +38,23 @@ const Search = () => {
   return (
     <SafeAreaView className='bg-primary h-full'>
       <FlatList
-        data={localPosts}
+        data={votablePosts}
         keyExtractor={(item) => item.$id}
+        contentContainerStyle={{
+          paddingHorizontal: 18,
+          paddingTop: 20,
+          paddingBottom: 30
+        }}
         renderItem={({ item }) => (
-          <PostCard post={item} onVotePost={handleVotePost} />
+          <PostCard post={item} showVote onVotePost={handleVotePost} />
         )}
         ListHeaderComponent={() => (
-          <View className='flex my-6 px-4 space-y-6'>
+          <View className='flex mb-4'>
             <Text className='font-pmedium text-sm text-gray-100'>
               Search Results for
             </Text>
             <Text className='text-2xl font-psemibold text-white'>{query}</Text>
-            <View className='mt-6 mb-8'>
+            <View className='mt-6'>
               <SearchInput initialsQuery={query} />
             </View>
 
