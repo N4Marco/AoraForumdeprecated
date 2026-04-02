@@ -20,7 +20,6 @@ expo-env.d.ts
 # @end expo-cli
 
 .env
-mynote.txt
 .idea/
 
 .agent/
@@ -28,3 +27,8 @@ mynote.txt
 .claude/
 skills-lock.json
 spec.txt
+
+google-services.json
+*.log
+*.pid
+*eslintcache

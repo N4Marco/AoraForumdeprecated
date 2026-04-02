@@ -1,5 +1,8 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { getCurrentUser } from '../lib/appwrite'
+import { createLogger } from '../utils/logger'
+
+const logger = createLogger('hooks/GlobalProvider')
 
 const GlobalContext = createContext()
 
@@ -21,7 +24,7 @@ const GlobalProvider = ({ children }) => {
         setServerUser(user ?? null)
       } catch (error) {
         if (cancelled) return
-        console.log(error)
+        logger.error('init', error)
       } finally {
         if (!cancelled) setIsLoading(false)
       }

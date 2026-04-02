@@ -2,7 +2,7 @@
   "expo": {
     "name": "AoraForum",
     "slug": "aoraforum",
-    "owner": "uni7mau",
+    "owner": "n4marco",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -15,13 +15,15 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.uni7mau.aoraforum"
+      "bundleIdentifier": "com.n4marco.aoraforum"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
-      }
+      },
+      "package": "com.n4marco.aoraforum",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "bundler": "metro",
@@ -35,27 +37,27 @@
       [
         "expo-video",
         {
-          "supportsBackgroundPlayback": true,
           "supportsPictureInPicture": true
         }
       ],
       "expo-font",
       "expo-web-browser",
-      "expo-asset"
+      "expo-asset",
+      "expo-notifications",
+      "react-native-permissions"
     ],
     "experiments": {
       "typedRoutes": true
     },
     "extra": {
       "eas": {
-        "projectId": "3e3cc9ab-233e-4b4f-b9e0-776bd9905978"
-      }
+        "projectId": "4799d9c8-6847-4805-9fc2-b43c5f3c96f6"
+      },
+      "router": {}
     },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "1.0.0",
     "updates": {
-      "url": "https://u.expo.dev/3e3cc9ab-233e-4b4f-b9e0-776bd9905978"
+      "url": "https://u.expo.dev/4799d9c8-6847-4805-9fc2-b43c5f3c96f6"
     }
   }
 }

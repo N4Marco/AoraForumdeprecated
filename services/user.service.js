@@ -1,3 +1,5 @@
+import { registerForPushNotificationsAsync } from '../hooks/useNotification'
+import { createLogger } from '../utils/logger'
 import {
   ID,
   Permission,
@@ -12,6 +14,8 @@ import {
   tablesDB,
   usersPublicCollectionId
 } from '../lib/appwrite.client'
+
+const logger = createLogger('services/user.service')
 
 export const signUp = async (email, password, username) => {
   try {
@@ -40,12 +44,34 @@ export const signUp = async (email, password, username) => {
   }
 }
 
+const registerDeviceForPushNotifications = async () => {
+  try {
+    // Lấy devoce token
+    const deviceToken = await registerForPushNotificationsAsync()
+    if (deviceToken) {
+      // Đăng ký thiết bị lên Appwrite
+      await account.createPushTarget({ 
+        targetId: ID.unique(), 
+        identifier: deviceToken
+      })
+    }
+
+  } catch (error) {
+    logAppwriteCall('users.registerDeviceForPushNotifications', {
+      error: error.message
+    })
+    throw new Error('Failed to register device for push notifications.')
+  }
+}
+
 const createClientSession = async (email, password) => {
   try {
     const session = await account.createEmailPasswordSession({
       email: email,
       password: password
     })
+
+    await registerDeviceForPushNotifications()
 
     logAppwriteCall('users.createClientSession', {
       message: 'Create client session success'
@@ -319,7 +345,7 @@ export const updateProfile = async (input = {}) => {
         // no-op: failed cleanup should not hide original update error
       }
     }
-    console.error(error)
+    logger.error('updateProfile', error)
     throw new Error('Failed to update profile')
   }
 }

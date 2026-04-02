@@ -15,6 +15,9 @@ import {
 } from '../lib/appwrite.client'
 import { parseContentRaw } from '../utils/contentRaw'
 import { getAccount } from './user.service'
+import { createLogger } from '../utils/logger'
+
+const logger = createLogger('services/post.service')
 
 const getUserVotesMap = async (userId) => {
   if (!userId) return {}
@@ -203,7 +206,7 @@ export const getPostsInProfile = async (
 
     if (!currentUserId) return response.rows
     const votesMap = await getUserVotesMap(currentUserId)
-    console.log('Merged: ', mergeUserVotes(response.rows, votesMap))
+    logger.debug('getPostsInProfile', 'Merged:', mergeUserVotes(response.rows, votesMap))
     return mergeUserVotes(response.rows, votesMap)
   } catch (error) {
     logAppwriteCall('posts.getPostsInProfile', {

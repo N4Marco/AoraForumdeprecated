@@ -17,6 +17,7 @@ import poppinRegular from '../assets/fonts/Poppins-Regular.ttf'
 import poppinSemiBold from '../assets/fonts/Poppins-SemiBold.ttf'
 import poppinThin from '../assets/fonts/Poppins-Thin.ttf'
 import GlobalToast from '../components/GlobalToast'
+import { registerForPushNotificationsAsync } from '../hooks/useNotification'
 
 const RootLayout = () => {
   const [fontsLoaded, error] = useFonts({
