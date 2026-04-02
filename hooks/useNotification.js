@@ -1,11 +1,14 @@
 import { Platform } from 'react-native';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
+import { createLogger } from '../utils/logger'
+
+const logger = createLogger('hooks/useNotification')
 
 // Cấu hình hiển thị thông báo khi đang mở app (Foreground)
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowAlert: true,
+    shouldShowBanner: true,
     shouldPlaySound: true,
     shouldSetBadge: false,
   }),
@@ -34,7 +37,7 @@ export async function registerForPushNotificationsAsync() {
     }
     
     if (finalStatus !== 'granted') {
-      console.log('User denied push notification permissions!');
+      logger.warn('registerForPushNotificationsAsync', 'User denied push notification permissions!')
       return null;
     }
 
@@ -42,12 +45,12 @@ export async function registerForPushNotificationsAsync() {
       // Lấy Native Token dùng cho Appwrite
       const pushToken = await Notifications.getDevicePushTokenAsync();
       tokenData = pushToken.data;
-      console.log('Native Device Token:', tokenData);
+      logger.log('registerForPushNotificationsAsync', 'Native Device Token:', tokenData)
     } catch (error) {
-      console.error('Error getting push token:', error);
+      logger.error('registerForPushNotificationsAsync', 'Error getting push token:', error)
     }
   } else {
-    console.log('Must use physical device for Push Notifications');
+    logger.warn('registerForPushNotificationsAsync', 'Must use physical device for Push Notifications')
   }
 
   return tokenData;

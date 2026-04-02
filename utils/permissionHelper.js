@@ -1,4 +1,5 @@
 import { Platform } from 'react-native'
+import { createLogger } from './logger'
 import {
   check,
   checkMultiple,
@@ -9,6 +10,8 @@ import {
   requestNotifications,
   RESULTS
 } from 'react-native-permissions'
+
+const logger = createLogger('utils/permissionHelper')
 
 const DEFAULT_BLOCKED_MESSAGE =
   'Permission is blocked. Please enable it in settings.'
@@ -192,7 +195,7 @@ export const requestPermission = async (
 
     return false
   } catch (error) {
-    console.error(`Permission error (${permissionOrAlias}):`, error)
+    logger.error('requestPermission', `Permission error (${permissionOrAlias}):`, error)
     throw normalizePermissionError(error)
   }
 }
@@ -209,7 +212,7 @@ export const checkPermission = async (permissionOrAlias) => {
     const status = await check(permission)
     return isGrantedStatus(status)
   } catch (error) {
-    console.error(`Check permission error (${permissionOrAlias}):`, error)
+    logger.error('checkPermission', `Check permission error (${permissionOrAlias}):`, error)
     return false
   }
 }
@@ -249,7 +252,7 @@ export const requestPermissions = async (permissionAliases = []) => {
       return acc
     }, {})
   } catch (error) {
-    console.error('Batch permission request error:', error)
+    logger.error('requestPermissions', 'Batch permission request error:', error)
     return aliases.reduce((acc, alias) => {
       acc[alias] = false
       return acc
@@ -367,7 +370,7 @@ export const requestNotificationPermission = async () => {
 
     return false
   } catch (error) {
-    console.error('Lỗi xin quyền thông báo:', error)
+    logger.error('requestNotificationPermission', 'Lỗi xin quyền thông báo:', error)
     throw new Error('Failed to request notification permission')
   }
 }
@@ -377,7 +380,7 @@ export const checkNotificationPermission = async () => {
     const { status } = await checkNotifications()
     return isGrantedStatus(status)
   } catch (error) {
-    console.error('Check notification permission error:', error)
+    logger.error('checkNotificationPermission', 'Check notification permission error:', error)
     return false
   }
 }

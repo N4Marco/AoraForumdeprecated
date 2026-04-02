@@ -1,4 +1,5 @@
 import { registerForPushNotificationsAsync } from '../hooks/useNotification'
+import { createLogger } from '../utils/logger'
 import {
   ID,
   Permission,
@@ -13,6 +14,8 @@ import {
   tablesDB,
   usersPublicCollectionId
 } from '../lib/appwrite.client'
+
+const logger = createLogger('services/user.service')
 
 export const signUp = async (email, password, username) => {
   try {
@@ -342,7 +345,7 @@ export const updateProfile = async (input = {}) => {
         // no-op: failed cleanup should not hide original update error
       }
     }
-    console.error(error)
+    logger.error('updateProfile', error)
     throw new Error('Failed to update profile')
   }
 }
