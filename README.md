@@ -1,3 +1,20 @@
+Send notification note:
+- Để thiết lập tính năng này khá là khó cho cross platform, cần phải cấu hình cả 3 nơi gồm Backend - Appwrite, Service trung gian - Firebase và Client - Expo. Trong đó:
+   + Tổng quát: Appwrite gửi thông báo trực tiếp qua hệ thống native (FCM cho android và APNs cho iOS). Do đó, bắt buộc phải lấy Native Device Token để đăng ký với Appwrite.
+   + Appwrite là nơi phát đi thông báo, để nó có quyền gửi thông báo đến điện thoại thì cần cung cấp thông tin xác thực của Google (cho Android), và Apple (cho iOS).
+   + Firebase là nơi
+   + Expo cần các package gồm expo-notifications expo-device, cấu hình google-services.json
+- Các bước:
+   + Cấu hình Push Provider trên Appwrite Console (cấp thông tin xác thực của Google và Apple):
+      <> Appwrite Console -> Messaging > Providers -> Add provider > Push notification
+      <> Với Android, trước tiên tạo project trên Firebase Console -> Thêm ứng dụng Android vào project và đặt tên package trùng package dự án trong app.json -> Tải file google-services.json về máy -> Lấy Service Account JSON từ Firebase (Projects Settings -> Service Accounts -> Generate New Private Key) rồi tải lên provider trên Appwrite Console
+      <> Với iOS, đăng nhập vào Apple Developer Portal -> Vào phần Keys tạo key mới và chọn APNs -> Tải file .p8 về, ghi lại Key ID và Team ID -> Nhập thông tin này vào provider trên Appwrite Console
+   + Config cho expo các platform và thuộc tính của nó, gồm android -> package + googlefile; ios -> bundleIdentifier; plugin -> expo-notifications + image push noti + color,... vào app.json
+   + Viết logic xin quyền push noti cùng các quyền khác để lấy Device Token nằm ở root file (ở chỗ nào mà app chạy vào đầu tiên là được) gửi lên Appwrite
+   + Build và test: lưu ý là push noti không hoạt động trên trình mô phỏng một cách ổn định với cấu hình server từ bên ngoài và cũng thường bị lỗi trên Expo Go. Cho nên cách đúng nhất (dù nó khá là lâu) là Build app dưới dạng development build bằng cách sử dụng AES build hoặc cài thẳng lên physic device. Sau khi tải rồi thì lên Appwrite Console tạo thử 1 message với targets là chọn 1 trong những User auth đã đăng ký.
+      <> Đảm bảo trên máy có 2 environment variable là JAVA_HOME (lấy location \bin của JDK cho vào system PATH), ANDROID_HOME (value là C:\Users\<YOUR-DEVICE-NAME>\AppData\Local\Android\Sdk)
+      <> Cài thêm expo-dev-client -> npx eas login (tạo tài khoản eas trên web trước) -> npx eas build:configure (để tạo project id và kết nối tới app thông qua file app.json) -> npx expo run:android (build ra App bản native và quăng lên emulator)
+ 
 # 📦 Các dependencies sử dụng
 
 > Tổng hợp nhanh các dependencies chính trong dự án (theo phiên bản hiện tại trong `package.json`).

@@ -5,40 +5,11 @@ import { Redirect, router } from 'expo-router'
 import { images } from '../constants'
 import CustomButton from '../components/CustomButton'
 import { useGlobalContext } from '../hooks/GlobalProvider'
-import { useEffect, useState } from 'react'
-import AsyncStorage from '@react-native-async-storage/async-storage'
+import { useAppInitialization } from '../hooks/useAppInitialization'
 
 export default function App() {
   const { isLoading: isAuthLoading, isLoggedIn } = useGlobalContext()
-  const [isFirstLaunch, setIsFirstLaunch] = useState(null)
-
-  useEffect(() => {
-    let isCancelled = false
-
-    const checkFirstLaunch = async () => {
-      try {
-        const value = await AsyncStorage.getItem('hasLaunchedBefore')
-
-        if (isCancelled) return
-
-        if (value === null) {
-          await AsyncStorage.setItem('hasLaunchedBefore', 'true')
-          if (!isCancelled) setIsFirstLaunch(true)
-          return
-        }
-
-        setIsFirstLaunch(false)
-      } catch {
-        if (!isCancelled) setIsFirstLaunch(false)
-      }
-    }
-
-    checkFirstLaunch()
-
-    return () => {
-      isCancelled = true
-    }
-  }, [])
+  const { isFirstLaunch } = useAppInitialization()
 
   if (isFirstLaunch === null || (!isFirstLaunch && isAuthLoading)) {
     return (
