@@ -58,7 +58,7 @@ const Home = () => {
           }}
           keyExtractor={(item) => item.$id}
           renderItem={({ item }) => (
-            <PostCard post={item} onVotePost={handleVotePost} showVote />
+            <PostCard post={item} onVotePost={handleVotePost} showVote showComment />
           )}
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}

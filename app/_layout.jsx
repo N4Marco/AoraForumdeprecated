@@ -50,6 +50,10 @@ const RootLayout = () => {
           name='moderation/[postId]'
           options={{ headerShown: false }}
         />
+        <Stack.Screen
+          name='comments/[postId]'
+          options={{ headerShown: false }}
+        />
       </Stack>
       <GlobalToast />
     </GlobalProvider>

@@ -10,6 +10,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { VideoView, useVideoPlayer } from 'expo-video'
 import Ionicons from '@expo/vector-icons/Ionicons'
+import { router } from 'expo-router'
 
 import { getContentRawBlocks } from '../utils/contentRaw'
 import { formatDate } from '../utils/datetime'
@@ -141,6 +142,7 @@ const PostCard = ({
   showStatus = false,
   showOptions = false,
   showVote = false,
+  showComment = false,
   onDeletePost,
   isDeleting = false,
   isDeleteDisabled = false,
@@ -334,6 +336,22 @@ const PostCard = ({
                 {' upvote'}
               </Text>
             </TouchableOpacity>
+
+            {showComment && (
+              <TouchableOpacity
+                className='flex-row items-center rounded-lg px-3 py-2 border border-black-200'
+                activeOpacity={0.7}
+                onPress={() =>
+                  router.push({
+                    pathname: '/comments/[postId]',
+                    params: { postId: post.$id, post: JSON.stringify(post) }
+                  })
+                }
+              >
+                <Ionicons name='chatbubble-outline' size={14} color='#7B7B8B' />
+                <Text className='text-xs text-gray-100 font-pregular ml-2'>comment</Text>
+              </TouchableOpacity>
+            )}
 
             <TouchableOpacity
               className={`flex-row items-center rounded-lg px-3 py-2 border ${
