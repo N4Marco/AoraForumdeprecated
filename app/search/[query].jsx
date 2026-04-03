@@ -48,7 +48,7 @@ const Search = () => {
           paddingBottom: 30
         }}
         renderItem={({ item }) => (
-          <PostCard post={item} showVote onVotePost={handleVotePost} />
+          <PostCard post={item} showVote onVotePost={handleVotePost} showComment />
         )}
         ListHeaderComponent={() => (
           <View className='flex mb-4'>

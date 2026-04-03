@@ -321,6 +321,7 @@ const Profile = () => {
                 post={item}
                 showStatus
                 showVote
+                showComment
                 showOptions
                 onDeletePost={handleDeletePost}
                 isDeleting={deletingPostId === item.$id}
