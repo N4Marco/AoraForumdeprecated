@@ -17,16 +17,27 @@ function avatarColorForName(name = '') {
   return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length]
 }
 
+function formatActorNames(lastActors, count, fallback = 'Người dùng') {
+  const actors = Array.isArray(lastActors) && lastActors.length > 0 ? lastActors : null
+  if (!actors) return fallback
+  const rest = Math.max(0, (count ?? actors.length) - actors.length)
+  if (rest === 0) {
+    if (actors.length === 1) return actors[0]
+    return `${actors.slice(0, -1).join(', ')} và ${actors[actors.length - 1]}`
+  }
+  return `${actors.join(', ')} và ${rest} người khác`
+}
+
 function buildNotificationText(notification) {
-  const { type, systemType, actorUser, post } = notification
-  const actor = actorUser?.username ?? 'Người dùng'
+  const { type, actor, post, content, count, lastActors } = notification
+  const actorName = formatActorNames(lastActors, count, actor?.username)
   const postTitle = post?.title ? `"${post.title}"` : 'một bài viết'
 
-  if (type === 'follow_post') {
+  if (type === 'FOLLOW_POST') {
     return {
       primary: (
         <>
-          <Text className='font-psemibold text-white'>{actor}</Text>
+          <Text className='font-psemibold text-white'>{actorName}</Text>
           <Text className='font-pregular text-white'> đã đăng một bài viết mới</Text>
         </>
       ),
@@ -34,11 +45,11 @@ function buildNotificationText(notification) {
     }
   }
 
-  if (type === 'podcaster_post') {
+  if (type === 'PODCASTER_POST') {
     return {
       primary: (
         <>
-          <Text className='font-psemibold text-white'>{actor}</Text>
+          <Text className='font-psemibold text-white'>{actorName}</Text>
           <Text className='font-pregular text-white'> (Podcaster) đã chia sẻ nội dung mới</Text>
         </>
       ),
@@ -46,24 +57,67 @@ function buildNotificationText(notification) {
     }
   }
 
-  // system
-  if (systemType === 'post_approved') {
+  if (type === 'COMMENT_POST') {
     return {
-      primary: <Text className='font-pregular text-white'>Bài viết của bạn đã được <Text className='font-psemibold text-green-400'>duyệt</Text></Text>,
+      primary: (
+        <>
+          <Text className='font-psemibold text-white'>{actorName}</Text>
+          <Text className='font-pregular text-white'> đã bình luận bài viết của bạn</Text>
+        </>
+      ),
       secondary: postTitle,
     }
   }
 
-  if (systemType === 'post_rejected') {
+  if (type === 'REPLY') {
+    return {
+      primary: (
+        <>
+          <Text className='font-psemibold text-white'>{actorName}</Text>
+          <Text className='font-pregular text-white'> đã trả lời comment của bạn</Text>
+        </>
+      ),
+      secondary: postTitle,
+    }
+  }
+
+  if (type === 'LIKE_POST' || type === 'LIKE_COMMENT') {
+    const target = type === 'LIKE_POST' ? 'bài viết' : 'comment'
+    return {
+      primary: (
+        <>
+          <Text className='font-psemibold text-white'>{actorName}</Text>
+          <Text className='font-pregular text-white'>{` đã thích ${target} của bạn`}</Text>
+        </>
+      ),
+      secondary: postTitle,
+    }
+  }
+
+  if (type === 'SYSTEM_POST_APPROVED') {
+    return {
+      primary: <Text className='font-pregular text-white'>Bài viết của bạn đã được <Text className='font-psemibold text-green-400'>duyệt</Text></Text>,
+      secondary: content ?? '',
+    }
+  }
+
+  if (type === 'SYSTEM_POST_REJECTED') {
     return {
       primary: <Text className='font-pregular text-white'>Bài viết của bạn đã bị <Text className='font-psemibold text-red-400'>từ chối</Text></Text>,
-      secondary: notification.message ?? postTitle,
+      secondary: content ?? '',
+    }
+  }
+
+  if (type === 'SYSTEM_MAINTENANCE') {
+    return {
+      primary: <Text className='font-pregular text-white'>Thông báo <Text className='font-psemibold text-yellow-400'>bảo trì</Text> hệ thống</Text>,
+      secondary: content ?? '',
     }
   }
 
   return {
     primary: <Text className='font-pregular text-white'>Thông báo hệ thống</Text>,
-    secondary: notification.message ?? '',
+    secondary: content ?? '',
   }
 }
 
@@ -71,16 +125,16 @@ function buildNotificationText(notification) {
 // Sub-components
 // ---------------------------------------------------------------------------
 
-function ActorAvatar({ actorUser }) {
-  if (!actorUser) return null
+function ActorAvatar({ actor }) {
+  if (!actor) return null
 
-  const initial = (actorUser.username ?? '?')[0].toUpperCase()
-  const bg = avatarColorForName(actorUser.username)
+  const initial = (actor.username ?? '?')[0].toUpperCase()
+  const bg = avatarColorForName(actor.username)
 
-  if (actorUser.avatar) {
+  if (actor.avatar) {
     return (
       <Image
-        source={{ uri: actorUser.avatar }}
+        source={{ uri: actor.avatar }}
         className='w-11 h-11 rounded-full'
         resizeMode='cover'
       />
@@ -97,18 +151,25 @@ function ActorAvatar({ actorUser }) {
   )
 }
 
-function SystemIcon({ systemType }) {
-  if (systemType === 'post_approved') {
+function SystemIcon({ type }) {
+  if (type === 'SYSTEM_POST_APPROVED') {
     return (
       <View className='w-11 h-11 rounded-full items-center justify-center bg-green-900'>
         <Ionicons name='checkmark-circle' size={24} color='#4ADE80' />
       </View>
     )
   }
-  if (systemType === 'post_rejected') {
+  if (type === 'SYSTEM_POST_REJECTED') {
     return (
       <View className='w-11 h-11 rounded-full items-center justify-center bg-red-900'>
         <Ionicons name='close-circle' size={24} color='#F87171' />
+      </View>
+    )
+  }
+  if (type === 'SYSTEM_MAINTENANCE') {
+    return (
+      <View className='w-11 h-11 rounded-full items-center justify-center bg-yellow-900'>
+        <Ionicons name='construct-outline' size={22} color='#FACC15' />
       </View>
     )
   }
@@ -135,7 +196,7 @@ function PodcasterBadge() {
 // ---------------------------------------------------------------------------
 
 const NotificationCard = ({ notification, onPress, onMarkRead }) => {
-  const { type, systemType, actorUser, isRead, $createdAt } = notification
+  const { type, actor, isRead, $createdAt } = notification
   const { primary, secondary } = buildNotificationText(notification)
 
   const handlePress = () => {
@@ -156,16 +217,16 @@ const NotificationCard = ({ notification, onPress, onMarkRead }) => {
 
       {/* Left: avatar or system icon */}
       <View className='mt-0.5'>
-        {type === 'system' ? (
-          <SystemIcon systemType={systemType} />
+        {type?.startsWith('SYSTEM_') ? (
+          <SystemIcon type={type} />
         ) : (
-          <ActorAvatar actorUser={actorUser} />
+          <ActorAvatar actor={actor} />
         )}
       </View>
 
       {/* Center: content */}
       <View className='flex-1'>
-        {type === 'podcaster_post' && <PodcasterBadge />}
+        {type === 'PODCASTER_POST' && <PodcasterBadge />}
 
         <Text className='text-white text-sm leading-5' numberOfLines={3}>
           {primary}

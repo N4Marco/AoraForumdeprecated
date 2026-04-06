@@ -1,4 +1,4 @@
-import React from 'react'
+import { useState } from 'react'
 import {
   FlatList,
   RefreshControl,
@@ -14,6 +14,7 @@ import { router } from 'expo-router'
 import useNotificationFeed from '../../hooks/useNotificationFeed'
 import NotificationCard from '../../components/NotificationCard'
 import EmptyState from '../../components/EmptyState'
+import { Ionicons } from '@expo/vector-icons'
 
 // ---------------------------------------------------------------------------
 // Filter chips
@@ -23,7 +24,7 @@ const FilterChips = ({ filters, activeFilter, onSelect }) => (
   <ScrollView
     horizontal
     showsHorizontalScrollIndicator={false}
-    contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 12, gap: 8 }}
+    contentContainerStyle={{ paddingHorizontal: 3, paddingVertical: 12, gap: 8 }}
   >
     {filters.map((f) => {
       const isActive = f.key === activeFilter
@@ -31,7 +32,7 @@ const FilterChips = ({ filters, activeFilter, onSelect }) => (
         <Pressable
           key={f.key}
           onPress={() => onSelect(f.key)}
-          className={`px-4 py-1.5 rounded-full border ${
+          className={`px-3 py-1.5 rounded-full border ${
             isActive
               ? 'bg-secondary border-secondary'
               : 'border-black-200 bg-transparent'
@@ -56,9 +57,14 @@ const FilterChips = ({ filters, activeFilter, onSelect }) => (
 
 const ListHeader = ({ unreadCount, filters, activeFilter, onSelectFilter, onMarkAllRead }) => (
   <View>
-    <View className='flex-row items-center justify-between px-4 pt-4'>
-      <View className='flex-row items-end gap-2'>
-        <Text className='text-2xl font-psemibold text-white'>Thông báo</Text>
+    <View className='flex-row items-center justify-between px-2'>
+      <View className='flex-row items-end mb-2 gap-1'>
+        <View className='w-10 h-10 rounded-xl bg-secondary items-center justify-center mr-3'>
+          <Ionicons name='notifications-outline' size={19} color='#161622' />
+        </View>
+        <Text className='text-2xl text-white font-psemibold underline'>
+          Notifications
+        </Text>
         {unreadCount > 0 && (
           <View className='mb-1 bg-secondary rounded-full min-w-[20px] h-5 items-center justify-center px-1.5'>
             <Text className='text-primary text-xs font-pbold'>
@@ -92,6 +98,8 @@ const Notification = () => {
   const {
     notifications,
     isLoading,
+    isFetchingMore,
+    hasMore,
     activeFilter,
     unreadCount,
     filters,
@@ -99,9 +107,10 @@ const Notification = () => {
     handleMarkAllRead,
     changeFilter,
     refresh,
+    loadMore,
   } = useNotificationFeed()
 
-  const [refreshing, setRefreshing] = React.useState(false)
+  const [refreshing, setRefreshing] = useState(false)
 
   const onRefresh = async () => {
     setRefreshing(true)
@@ -121,6 +130,12 @@ const Notification = () => {
         <FlatList
           data={notifications}
           keyExtractor={(item) => item.$id}
+          contentContainerStyle={{
+            paddingHorizontal: 18,
+            paddingTop: 20,
+            paddingBottom: 16,
+            ...(notifications.length === 0 && { flexGrow: 1 })
+          }}
           renderItem={({ item }) => (
             <NotificationCard
               notification={item}
@@ -151,6 +166,15 @@ const Notification = () => {
               </View>
             )
           }
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={
+            isFetchingMore ? (
+              <View className='py-4 items-center'>
+                <ActivityIndicator size='small' color='#FFA001' />
+              </View>
+            ) : null
+          }
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -159,7 +183,6 @@ const Notification = () => {
               colors={['#FFA001']}
             />
           }
-          contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }}
         />
       </SafeAreaView>
     </SafeAreaProvider>
