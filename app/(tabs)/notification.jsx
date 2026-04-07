@@ -4,6 +4,7 @@ import {
   RefreshControl,
   ScrollView,
   Text,
+  TouchableOpacity,
   View,
   ActivityIndicator,
   Pressable,
@@ -11,6 +12,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
 
+import { useGlobalContext } from '../../hooks/GlobalProvider'
 import useNotificationFeed from '../../hooks/useNotificationFeed'
 import NotificationCard from '../../components/NotificationCard'
 import EmptyState from '../../components/EmptyState'
@@ -95,6 +97,7 @@ const ListHeader = ({ unreadCount, filters, activeFilter, onSelectFilter, onMark
 // ---------------------------------------------------------------------------
 
 const Notification = () => {
+  const { isLoggedIn } = useGlobalContext()
   const {
     notifications,
     isLoading,
@@ -111,6 +114,30 @@ const Notification = () => {
   } = useNotificationFeed()
 
   const [refreshing, setRefreshing] = useState(false)
+
+  if (!isLoggedIn) {
+    return (
+      <SafeAreaProvider>
+        <SafeAreaView className='bg-primary h-full'>
+          <View className='flex-1 items-center justify-center px-8'>
+            <Text className='text-white font-psemibold text-xl text-center mb-2'>
+              Bạn chưa đăng nhập
+            </Text>
+            <Text className='text-gray-100 font-pregular text-sm text-center mb-8'>
+              Đăng nhập để nhận thông báo về bài viết, kiểm duyệt và cập nhật hệ thống.
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => router.push('/sign-in')}
+              className='bg-secondary rounded-2xl px-8 py-4 w-full items-center'
+            >
+              <Text className='text-primary font-psemibold text-base'>Đăng nhập</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      </SafeAreaProvider>
+    )
+  }
 
   const onRefresh = async () => {
     setRefreshing(true)

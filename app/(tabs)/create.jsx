@@ -9,6 +9,7 @@ import {
 } from 'react-native'
 import * as ImagePicker from 'expo-image-picker'
 import { useEffect, useState } from 'react'
+import { router } from 'expo-router'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import Toast from 'react-native-toast-message'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view'
@@ -21,6 +22,7 @@ import RichTextBlockEditor from '../../components/RichTextBlockEditor'
 import { getTopics, submitPostForReview } from '../../lib/appwrite'
 import useAppwrite from '../../lib/useAppwrite'
 import { useTopic } from '../../hooks/useTopic'
+import { useGlobalContext } from '../../hooks/GlobalProvider'
 import {
   BLOCK_TYPE_OPTIONS,
   buildRawContentSubmitPayload,
@@ -91,6 +93,7 @@ const CreateVideoPreview = ({ uri }) => {
 }
 
 const Create = () => {
+  const { isLoggedIn } = useGlobalContext()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const {
     data: serverTopics,
@@ -328,6 +331,11 @@ const Create = () => {
         text1: 'Invalid format',
         text2: 'Text blocks cannot contain only whitespace.'
       })
+      return
+    }
+
+    if (!isLoggedIn) {
+      router.push('/sign-in')
       return
     }
 

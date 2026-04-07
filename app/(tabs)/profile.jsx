@@ -37,7 +37,7 @@ import useInfiniteScroll from '../../hooks/useInfiniteScroll'
 import useAppwrite from '../../lib/useAppwrite'
 
 const Profile = () => {
-  const { serverUser, setServerUser, setIsLoggedIn } = useGlobalContext()
+  const { serverUser, setServerUser, setIsLoggedIn, isLoggedIn } = useGlobalContext()
   const { error: profileError, refetch: refetchProfileData } = useAppwrite(
     () => getCurrentUser(),
     {
@@ -54,11 +54,13 @@ const Profile = () => {
     reset: resetPosts
   } = useInfiniteScroll(
     ({ cursor, pageSize }) =>
-      getPostsInProfile(serverUser.$id, {
-        cursor,
-        pageSize,
-        currentUserId: serverUser.$id
-      }),
+      serverUser?.$id
+        ? getPostsInProfile(serverUser.$id, {
+            cursor,
+            pageSize,
+            currentUserId: serverUser.$id
+          })
+        : Promise.resolve([]),
     { pageSize: 10, deps: [serverUser?.$id] }
   )
 
@@ -93,6 +95,30 @@ const Profile = () => {
       text2: serverPostsError.message
     })
   }, [serverPostsError])
+
+  if (!isLoggedIn) {
+    return (
+      <SafeAreaProvider>
+        <SafeAreaView className='bg-primary h-full'>
+          <View className='flex-1 items-center justify-center px-8'>
+            <Text className='text-white font-psemibold text-xl text-center mb-2'>
+              Bạn chưa đăng nhập
+            </Text>
+            <Text className='text-gray-100 font-pregular text-sm text-center mb-8'>
+              Đăng nhập để xem hồ sơ cá nhân, quản lý bài viết và nhiều tính năng khác.
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => router.push('/sign-in')}
+              className='bg-secondary rounded-2xl px-8 py-4 w-full items-center'
+            >
+              <Text className='text-primary font-psemibold text-base'>Đăng nhập</Text>
+            </TouchableOpacity>
+          </View>
+        </SafeAreaView>
+      </SafeAreaProvider>
+    )
+  }
 
   if (!serverUser) {
     return (
@@ -276,7 +302,7 @@ const Profile = () => {
       setServerUser(null)
       setIsLoggedIn(false)
 
-      router.replace('/sign-in')
+      router.replace('/home')
 
       Toast.show({
         type: 'success',

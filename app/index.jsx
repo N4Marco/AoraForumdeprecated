@@ -26,7 +26,7 @@ export default function App() {
   }
 
   if (!isFirstLaunch) {
-    return <Redirect href={isLoggedIn ? '/home' : '/sign-in'} />
+    return <Redirect href='/home' />
   }
 
   return (

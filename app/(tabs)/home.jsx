@@ -17,7 +17,7 @@ import { router } from 'expo-router'
 import Toast from 'react-native-toast-message'
 
 const Home = () => {
-  const { serverUser } = useGlobalContext()
+  const { serverUser, isLoggedIn } = useGlobalContext()
   const { posts, error, isLoading, isFetchingMore, loadMore, reset } =
     useInfiniteScroll(
       ({ cursor, pageSize }) =>
@@ -58,7 +58,7 @@ const Home = () => {
           }}
           keyExtractor={(item) => item.$id}
           renderItem={({ item }) => (
-            <PostCard post={item} onVotePost={handleVotePost} showVote showComment />
+            <PostCard post={item} onVotePost={isLoggedIn ? handleVotePost : null} showVote showComment />
           )}
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
@@ -70,7 +70,7 @@ const Home = () => {
                     Welcome Back
                   </Text>
                   <Text className='text-2xl font-psemibold text-white'>
-                    {serverUser?.username}
+                    {serverUser?.username ?? 'Khách'}
                   </Text>
                 </View>
 

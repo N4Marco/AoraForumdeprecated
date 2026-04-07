@@ -62,8 +62,6 @@ const TabsLayout = () => {
     )
   }
 
-  if (!isLoggedIn) return <Redirect href='/sign-in' />
-
   return (
     <Tabs
       screenOptions={{
@@ -102,7 +100,7 @@ const TabsLayout = () => {
           title: 'Moderate',
           headerShown: false,
           href:
-            serverUser.userRole?.role?.name === 'MODERATOR'
+            serverUser?.userRole?.role?.name === 'MODERATOR'
               ? '/moderate'
               : null,
           tabBarIcon: ({ color, focused, size }) => (
