@@ -26,12 +26,10 @@ import { useGlobalContext } from '../../hooks/GlobalProvider'
 import {
   BLOCK_TYPE_OPTIONS,
   buildRawContentSubmitPayload,
-  createTextSegment,
   getBlockTypeIcon,
   getBlockTypeLabel,
   getBlockTypePlaceholder,
-  parseContentRaw,
-  sanitizeSegments
+  parseContentRaw
 } from '../../utils/contentRaw'
 
 // Draft for big brain
@@ -63,7 +61,7 @@ import {
 const createBlock = (type = 'paragraph') => ({
   id: `b-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
   type,
-  content: type === 'paragraph' ? [createTextSegment('')] : [],
+  content: type === 'paragraph' ? '' : [],
   image: null,
   video: null
 })
@@ -207,10 +205,7 @@ const Create = () => {
       return {
         ...block,
         type: nextType,
-        content:
-          nextType === 'paragraph'
-            ? [createTextSegment('')]
-            : sanitizeSegments(block.content),
+        content: '',
         image: null,
         video: null
       }
@@ -229,12 +224,12 @@ const Create = () => {
     })
   }
 
-  const onTextBlockChange = (blockId, nextContent = []) => {
+  const onTextBlockChange = (blockId, nextContent = '') => {
     updateBlock(blockId, (block) => {
-      if (!(block.type === 'paragraph')) return block
+      if (block.type !== 'paragraph') return block
       return {
         ...block,
-        content: sanitizeSegments(nextContent)
+        content: typeof nextContent === 'string' ? nextContent : ''
       }
     })
     setActiveBlockId(blockId)
@@ -320,8 +315,7 @@ const Create = () => {
 
     const hasWhitespaceOnlyTextBlock = localBlocks.some((block) => {
       if (block.type !== 'paragraph') return false
-      const segments = sanitizeSegments(block.content)
-      const text = segments.map((segment) => segment.text).join('')
+      const text = typeof block.content === 'string' ? block.content : ''
       return text.length === 0 || text.trim() === ''
     })
 

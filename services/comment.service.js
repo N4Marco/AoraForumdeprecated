@@ -24,9 +24,7 @@ const SORT_QUERY = {
 // ---------------------------------------------------------------------------
 
 /**
- * Fetch a paginated list of top-level comments for a post.
- *
- * @alias getComments
+ * Fetch a paginated list of comments for a post (all comments, flat — includes replies).
  *
  * @param {object}  options
  * @param {string}  options.postId      - ID of the post whose comments to load.
@@ -41,8 +39,9 @@ const SORT_QUERY = {
  *     - `'relevant'` – highest upvote count first (`upVoteQty` desc)
  *
  * @returns {Promise<import('react-native-appwrite').Models.Document[]>}
- *   Resolves to an array of comment documents, each including the expanded
- *   `creator` relation fields (`$id`, `username`, `avatar`).
+ *   Resolves to a flat array of comment documents (both top-level and replies),
+ *   each including the expanded `creator` relation fields (`$id`, `username`, `avatar`).
+ *   `parentId` is included so the client can group replies if needed.
  *
  * @throws {Error} Re-throws any Appwrite SDK or network error with a logged trace.
  */

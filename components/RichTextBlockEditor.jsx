@@ -1,52 +1,23 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { TextInput, View } from 'react-native'
 
-const createSegmentStyle = (style = {}) => ({
-  bold: Boolean(style.bold),
-  italic: Boolean(style.italic),
-  color: style.color
-})
-
-const createTextSegment = (text = '', style = {}) => ({
-  text,
-  ...createSegmentStyle(style)
-})
-
-const getSegmentsText = (segments = []) =>
-  (Array.isArray(segments) && segments.length
-    ? segments.map((segment) =>
-        createTextSegment(segment?.text, createSegmentStyle(segment || {}))
-      )
-    : [createTextSegment('')]
-  )
-    .map((segment) => segment.text)
-    .join('')
-
 const RichTextBlockEditor = ({
-  value = [],
+  value = '',
   placeholder = 'Write...',
   onChange,
   onFocus
 }) => {
-  const [text, setText] = useState(() => getSegmentsText(value))
-
-  const incomingText = useMemo(() => getSegmentsText(value), [value])
+  const [text, setText] = useState(() => (typeof value === 'string' ? value : ''))
 
   useEffect(() => {
-    if (incomingText === text) return
-    setText(incomingText)
-  }, [incomingText, text])
+    const incoming = typeof value === 'string' ? value : ''
+    if (incoming === text) return
+    setText(incoming)
+  }, [value, text])
 
   const handleChange = (nextText) => {
     setText(nextText)
-    onChange?.([
-      {
-        text: nextText,
-        bold: false,
-        italic: false,
-        color: 'default'
-      }
-    ])
+    onChange?.(nextText)
   }
 
   return (

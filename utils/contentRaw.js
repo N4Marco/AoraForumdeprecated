@@ -45,39 +45,13 @@ export const parseContentRaw = (contentRaw = '') => {
   }
 }
 
-export const createSegmentStyle = (style = {}) => ({
-  bold: !!style.bold,
-  italic: !!style.italic,
-  color: style.color ?? 'default'
-})
-
-export const createTextSegment = (text = '', style = {}) => ({
-  text,
-  ...createSegmentStyle(style)
-})
-
-export const sanitizeSegments = (segments = []) => {
-  if (!Array.isArray(segments) || !segments.length) {
-    return [createTextSegment('')]
-  }
-
-  return segments.map((segment) =>
-    createTextSegment(segment?.text, createSegmentStyle(segment || {}))
-  )
-}
-
 export const buildRawContentBlocks = (localBlocks) => {
   const blocksPayload = localBlocks
     .map((block) => {
       if (block.type === 'paragraph') {
-        const content = sanitizeSegments(block.content)
-        const text = content.map((segment) => segment.text).join('')
-        if (text.length === 0 || text.trim() === '') return null
-
-        return {
-          type: block.type,
-          content
-        }
+        const text = typeof block.content === 'string' ? block.content.trim() : ''
+        if (!text) return null
+        return { type: block.type, content: text }
       }
 
       if (block.type === 'image' && block.image?.uri) {
@@ -101,42 +75,21 @@ export const buildRawContentSubmitPayload = (localBlocks = []) => {
   const blocksPayload = localBlocks
     .map((block) => {
       if (block.type === 'paragraph') {
-        const content = sanitizeSegments(block.content)
-        const text = content.map((segment) => segment.text).join('')
-        if (text.length === 0 || text.trim() === '') return null
-
-        return {
-          type: 'paragraph',
-          content
-        }
+        const text = typeof block.content === 'string' ? block.content.trim() : ''
+        if (!text) return null
+        return { type: 'paragraph', content: text }
       }
 
       if (block.type === 'image' && block.image?.uri) {
         const mediaRefKey = `media-${block.id}`
-        mediaQueue.push({
-          mediaRefKey,
-          type: 'image',
-          asset: block.image
-        })
-
-        return {
-          type: 'image',
-          mediaRefKey
-        }
+        mediaQueue.push({ mediaRefKey, type: 'image', asset: block.image })
+        return { type: 'image', mediaRefKey }
       }
 
       if (block.type === 'video' && block.video?.uri) {
         const mediaRefKey = `media-${block.id}`
-        mediaQueue.push({
-          mediaRefKey,
-          type: 'video',
-          asset: block.video
-        })
-
-        return {
-          type: 'video',
-          mediaRefKey
-        }
+        mediaQueue.push({ mediaRefKey, type: 'video', asset: block.video })
+        return { type: 'video', mediaRefKey }
       }
 
       return null

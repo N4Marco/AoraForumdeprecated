@@ -139,7 +139,7 @@ erDiagram
 | Field | Type | Required | Mô tả |
 |---|---|:---:|---|
 | `title` | String | ✓ | Tiêu đề bài viết (full-text search index) |
-| `contentRaw` | String (JSON) | ✓ | Nội dung dạng block: `{blocks: [{type, content/fileId}]}` |
+| `contentRaw` | String (JSON) | ✓ | Nội dung dạng block: `{blocks: [{type, content?: string, fileId?: string}]}` |
 | `status` | Enum | ✓ | `'PENDING'` \| `'PUBLISHED'` |
 | `upVoteQty` | Integer | ✓ | Tổng số upvote, default = 0 |
 | `downVoteQty` | Integer | ✓ | Tổng số downvote, default = 0 |

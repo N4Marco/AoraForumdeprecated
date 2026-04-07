@@ -26,17 +26,12 @@ const VOTE_BUTTON_COOLDOWN_MS = 400
 
 const getTextFromBlock = (block = {}) => {
   if (!TEXT_BLOCK_TYPES.has(block?.type)) return ''
-  if (!Array.isArray(block.content)) return ''
-  return block.content
-    .map((segment) => (typeof segment?.text === 'string' ? segment.text : ''))
-    .join('')
+  return typeof block.content === 'string' ? block.content : ''
 }
 
 const buildRenderableBlocks = (post = {}) => {
   const blocks = getContentRawBlocks(post.contentRaw)
-  const mediaUrls = Array.isArray(post?.medias) ? post.medias : []
 
-  let mediaIndex = 0
   return blocks
     .map((block, index) => {
       if (TEXT_BLOCK_TYPES.has(block?.type)) {
@@ -52,10 +47,7 @@ const buildRenderableBlocks = (post = {}) => {
       if (MEDIA_BLOCK_TYPES.has(block?.type)) {
         const getUrl =
           block.type === 'video' ? getPostMediaViewUrl : getFilePreviewUrl
-        const url = block.fileId
-          ? getUrl(block.fileId)
-          : (mediaUrls[mediaIndex] ?? null)
-        mediaIndex += 1
+        const url = block.fileId ? getUrl(block.fileId) : null
 
         return {
           key: `media-${index}`,

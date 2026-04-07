@@ -108,7 +108,7 @@ app/
 | Prop | Type | Mô tả |
 |---|---|---|
 | `post` | Post object | Dữ liệu bài viết (bao gồm `userVote`) |
-| `onDelete` | Function | Callback khi xóa (chỉ profile) |
+| `onDeletePost` | Function | Callback khi xóa (chỉ profile) |
 
 **Nội dung hiển thị:** Avatar tác giả, tên, topic chip, thời gian, tiêu đề, preview nội dung, số upvote/downvote, nút vote.
 
@@ -200,19 +200,22 @@ Info box alert dạng banner. Props: `type` (`info`|`warning`|`error`), `message
 - **State:** `isLoggedIn`, `setIsLoggedIn`, `serverUser`, `setServerUser`, `isLoading`
 - **Init:** Chạy `getCurrentUser()` khi mount — check session hiện có
 
-### `useAppwrite(fn, ...args)`
-- **Mục đích:** Fetch và cache data, expose `{data, isLoading, isError, refetch}`
-- **Pattern:** Gọi function `fn` với `args`, update state khi response về
+### `useAppwrite(fn, options?)`
+- **Options:** `{ autoFetch = true, deps = [], initialData = [] }`
+- **Returns:** `{ data, serverData, error, isLoading, refetch }`
+- **Pattern:** Gọi function `fn` khi mount (nếu `autoFetch = true`), update state khi response về
 
-### `useInfiniteScroll(fetchFn, initialParams)`
-- **State:** `items[]`, `cursor`, `isLoading`, `isLoadingMore`, `hasMore`
-- **Methods:** `loadMore()` (trigger bởi FlatList `onEndReached`), `refresh()` (reset cursor)
-- **Pagination:** Cursor-based — lấy `$id` của item cuối cùng làm cursor
+### `useInfiniteScroll(fetchFn, options?)`
+- **Options:** `{ pageSize = 10, deps = [] }`
+- **Returns:** `{ posts, isLoading, isFetchingMore, hasMore, error, loadMore, reset }`
+- **Methods:** `loadMore()` (trigger bởi FlatList `onEndReached`), `reset()` (reload từ đầu, tự chạy khi deps thay đổi)
+- **Pagination:** Cursor-based — cursor giữ trong `ref`, không expose ra ngoài
 
-### `usePagination(fetchFn, pageSize)`
+### `usePagination(fetchFn, options?)`
+- **Options:** `{ pageSize = 10, deps = [] }`
 - **Mục đích:** Offset-based pagination cho Moderate screen
-- **State:** `items[]`, `totalPages`, `currentPage`, `isLoading`
-- **Methods:** `goToPage(n)`, `refresh()`
+- **Returns:** `{ posts, totalCount, totalPages, currentPage, isLoading, isRefreshing, error, goToPage, refresh, removePost }`
+- **Methods:** `goToPage(n)`, `refresh()` (reset về trang 1), `removePost(id)` (xóa item khỏi local list không gọi API lại)
 
 ### `usePostVote(initialPost)`
 - **State:** `upVoteQty`, `downVoteQty`, `userVote`, `isVoting`
@@ -223,9 +226,14 @@ Info box alert dạng banner. Props: `type` (`info`|`warning`|`error`), `message
 - **State:** notifications feed, unread count, active filter
 - **Methods:** `markRead(id)`, `markAllRead()`, `setFilter(type)`, `loadMore()`
 
-### `useTopic`
-- **Mục đích:** Fetch và cache topics list cho Create screen
-- **Returns:** `topics[]`, `selectedTopic`, `setSelectedTopic`
+### `useTopic(serverTopics)`
+- **Mục đích:** Sync server topics vào local state cho Create screen
+- **Returns:** `{ localTopics, setLocalTopics }`
+
+### `useCommentList(postId)`
+- **Mục đích:** Quản lý paginated comments cho một bài viết với sort control
+- **Returns:** `{ comments, isLoading, isFetchingMore, hasMore, loadMore, sortOrder, setSortOrder }`
+- **Sort options:** `'newest'` | `'oldest'` | `'relevant'`
 
 ### `useNotification`
 - **Mục đích:** Setup push notification listeners khi app khởi động

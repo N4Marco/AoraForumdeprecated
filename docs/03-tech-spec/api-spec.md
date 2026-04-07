@@ -270,6 +270,8 @@ Query.offset(offset)
 
 ### `getComments({postId, cursor, pageSize, sortOrder})`
 
+> Trả về **tất cả comments** của một bài viết dưới dạng flat list (không phân biệt top-level hay replies). `parentId` được select về để client tự xử lý nếu cần nhóm replies.
+
 | Thuộc tính | Chi tiết |
 |---|---|
 | **SDK call** | `tablesDB.listRows(comments, queries)` |
