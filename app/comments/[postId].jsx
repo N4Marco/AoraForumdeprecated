@@ -1,61 +1,101 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { FlatList, Pressable, Text, View } from 'react-native'
-import { router, useLocalSearchParams } from 'expo-router'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  ActivityIndicator,
+  Animated,
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  Text,
+  TextInput,
+  View
+} from 'react-native'
+import { useLocalSearchParams } from 'expo-router'
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import PostCard from '../../components/PostCard'
 import CommentCard from '../../components/CommentCard'
 import useCommentList from '../../hooks/useComment'
+import { useGlobalContext } from '../../hooks/GlobalProvider'
+import { KeyboardAwareFlatList } from 'react-native-keyboard-aware-scroll-view'
+import useBottomSheetMotion from '../../hooks/useBottomSheetMotion'
+import usePostVote from '../../hooks/usePostVote'
+import Toast from 'react-native-toast-message'
 
-// ---------------------------------------------------------------------------
-// Sort filter config
-// ---------------------------------------------------------------------------
-
-/** @type {{ label: string, value: 'newest'|'oldest'|'relevant' }[]} */
 const SORT_OPTIONS = [
   { label: 'Mới nhất', value: 'newest' },
   { label: 'Muộn nhất', value: 'oldest' },
   { label: 'Liên quan nhất', value: 'relevant' }
 ]
 
-// ---------------------------------------------------------------------------
-// Screen
-// ---------------------------------------------------------------------------
-
 const CommentsScreen = () => {
-  const insets = useSafeAreaInsets()
   const params = useLocalSearchParams()
   const postId = params.postId
   const post = params.post ? JSON.parse(params.post) : null
+  const { serverUser } = useGlobalContext()
 
-  const { comments, isLoading, isFetchingMore, hasMore, loadMore, sortOrder, setSortOrder } =
+  const { comments, isLoading, isFetchingMore, hasMore, loadMore, sortOrder, setSortOrder, addComment } =
     useCommentList(postId)
 
-  // Auto-scroll to comments once PostCard height is known
+  const postArray = useMemo(() => (post ? [post] : []), [])
+  const { votablePosts, handleVotePost } = usePostVote(postArray)
+  const displayPost = votablePosts[0] ?? post
+
+  const [commentText, setCommentText] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [keyboardHeight, setKeyboardHeight] = useState(0)
+  const inputRef = useRef(null)
+
+  const { mounted, translateY, backdropOpacity, open, close } =
+    useBottomSheetMotion({ initialOffset: 220 })
+
   const flatListRef = useRef(null)
   const [postCardHeight, setPostCardHeight] = useState(0)
   const hasAutoScrolled = useRef(false)
 
   useEffect(() => {
     if (postCardHeight > 0 && !hasAutoScrolled.current) {
-      flatListRef.current?.scrollToOffset({ offset: postCardHeight, animated: false })
+      flatListRef.current?.scrollToPosition(0, postCardHeight, false)
       hasAutoScrolled.current = true
     }
   }, [postCardHeight])
 
-  // ── Render helpers ────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!mounted || Platform.OS !== 'android') return
+    const show = Keyboard.addListener('keyboardDidShow', (e) =>
+      setKeyboardHeight(e.endCoordinates.height)
+    )
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0))
+    return () => {
+      show.remove()
+      hide.remove()
+    }
+  }, [mounted])
 
-  const renderComment = useCallback(
-    ({ item }) => <CommentCard comment={item} />,
-    []
-  )
+  const openInputSheet = useCallback(() => {
+    open()
+    setTimeout(() => inputRef.current?.focus(), 50)
+  }, [open])
 
+  const closeInputSheet = useCallback(() => {
+    close(() => setCommentText(''))
+  }, [close])
+
+  const handleBackdropPress = useCallback(() => {
+    if (Keyboard.isVisible()) {
+      Keyboard.dismiss()
+    } else {
+      closeInputSheet()
+    }
+  }, [closeInputSheet])
+
+  const renderComment = useCallback(({ item }) => <CommentCard comment={item} />, [])
   const keyExtractor = useCallback((item) => item.$id, [])
 
   const ListHeader = useCallback(
     () => (
       <>
-        {/* Post original */}
         <View
           onLayout={(e) => {
             const h = e.nativeEvent.layout.height
@@ -65,7 +105,6 @@ const CommentsScreen = () => {
           {post && <PostCard post={post} />}
         </View>
 
-        {/* Sort filter bar */}
         <View className='flex-row gap-x-2 px-4 py-3 border-t border-black-200'>
           {SORT_OPTIONS.map((opt) => {
             const isActive = sortOrder === opt.value
@@ -89,7 +128,6 @@ const CommentsScreen = () => {
           })}
         </View>
 
-        {/* Loading skeleton */}
         {isLoading && (
           <View className='px-4 mt-1'>
             <View className='h-20 rounded-2xl bg-black-200 mb-3' />
@@ -98,7 +136,6 @@ const CommentsScreen = () => {
         )}
       </>
     ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [post, sortOrder, isLoading]
   )
 
@@ -128,37 +165,154 @@ const CommentsScreen = () => {
     [isLoading]
   )
 
-  // ── Layout ────────────────────────────────────────────────────────────────
+  const handleSubmit = useCallback(async () => {
+    const trimmed = commentText.trim()
+    if (!trimmed || !serverUser || isSubmitting) return
+    setIsSubmitting(true)
+    try {
+      await addComment(trimmed, serverUser)
+      closeInputSheet()
+    } catch {
+      Toast.show({
+        type: 'error',
+        text1: 'Lỗi',
+        text2: 'Không thể thêm bình luận. Vui lòng thử lại.'
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
+  }, [commentText, serverUser, isSubmitting, addComment, closeInputSheet])
 
   return (
-    <View className='flex-1 bg-primary'>
-      {/* Full-screen header — back button floating above content */}
-      <View
-        style={{ position: 'absolute', top: insets.top + 8, left: 12, zIndex: 10 }}
-      >
-        <Pressable
-          onPress={() => router.back()}
-          className='w-9 h-9 rounded-full bg-black-100 border border-black-200 items-center justify-center'
-          hitSlop={8}
-        >
-          <Ionicons name='chevron-back' size={20} color='#CDCDE0' />
-        </Pressable>
-      </View>
+    <SafeAreaProvider>
+      <SafeAreaView className='flex-1 bg-primary'>
+        <KeyboardAwareFlatList
+          ref={flatListRef}
+          data={comments}
+          keyExtractor={keyExtractor}
+          renderItem={renderComment}
+          ListHeaderComponent={ListHeader}
+          ListFooterComponent={ListFooter}
+          ListEmptyComponent={ListEmpty}
+          onEndReached={hasMore && !isFetchingMore ? loadMore : null}
+          onEndReachedThreshold={0.5}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 80 }}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps='handled'
+          enableOnAndroid={true}
+          style={{ flex: 1 }}
+        />
 
-      <FlatList
-        ref={flatListRef}
-        data={comments}
-        keyExtractor={keyExtractor}
-        renderItem={renderComment}
-        ListHeaderComponent={ListHeader}
-        ListFooterComponent={ListFooter}
-        ListEmptyComponent={ListEmpty}
-        onEndReached={hasMore && !isFetchingMore ? loadMore : null}
-        onEndReachedThreshold={0.5}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}
-        showsVerticalScrollIndicator={false}
-      />
-    </View>
+        <View
+          style={{ opacity: mounted ? 0 : 1 }}
+          pointerEvents={mounted ? 'none' : 'auto'}
+          className='flex-row items-center px-3 py-2 border-t border-black-200 bg-primary'
+        >
+          <Pressable
+            onPress={openInputSheet}
+            className='flex-1 bg-black-100 border border-black-200 rounded-lg px-4 py-2.5'
+          >
+            <Text className='text-gray-100 font-pregular text-sm'>Viết bình luận...</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => handleVotePost(postId, 'upVote')}
+            className={`ml-2 flex-row items-center h-10 px-3 rounded-lg border ${
+              displayPost?.userVote === 'upVote' ? 'border-green-500' : 'border-black-200'
+            }`}
+          >
+            <Ionicons
+              name='arrow-up'
+              size={14}
+              color={displayPost?.userVote === 'upVote' ? '#4ADE80' : '#7B7B8B'}
+            />
+            <Text
+              className={`ml-1 text-xs font-psemibold ${
+                displayPost?.userVote === 'upVote' ? 'text-green-400' : 'text-white'
+              }`}
+            >
+              {displayPost?.upVoteQty ?? 0}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => handleVotePost(postId, 'downVote')}
+            className={`ml-2 flex-row items-center h-10 px-3 rounded-lg border ${
+              displayPost?.userVote === 'downVote' ? 'border-red-400' : 'border-black-200'
+            }`}
+          >
+            <Ionicons
+              name='arrow-down'
+              size={14}
+              color={displayPost?.userVote === 'downVote' ? '#F87171' : '#7B7B8B'}
+            />
+            <Text
+              className={`ml-1 text-xs font-psemibold ${
+                displayPost?.userVote === 'downVote' ? 'text-red-400' : 'text-white'
+              }`}
+            >
+              {displayPost?.downVoteQty ?? 0}
+            </Text>
+          </Pressable>
+        </View>
+
+        <Modal
+          visible={mounted}
+          transparent
+          animationType='none'
+          onRequestClose={handleBackdropPress}
+        >
+          <KeyboardAvoidingView
+            style={{ flex: 1, justifyContent: 'flex-end' }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <Pressable className='absolute inset-0' onPress={handleBackdropPress}>
+              <Animated.View
+                style={{ flex: 1, backgroundColor: '#000000', opacity: backdropOpacity }}
+              />
+            </Pressable>
+
+            <Animated.View
+              className='bg-primary rounded-t-3xl px-4 pt-5 pb-8 max-h-[68%]'
+              style={{ transform: [{ translateY }], marginBottom: keyboardHeight }}
+            >
+              <View className='items-center mb-4'>
+                <View className='w-10 h-1.5 rounded-full bg-black-200' />
+              </View>
+
+              <View className='pb-2'>
+                <View className='flex-row items-end'>
+                  <TextInput
+                    ref={inputRef}
+                    value={commentText}
+                    onChangeText={setCommentText}
+                    placeholder='Viết bình luận...'
+                    placeholderTextColor='#7B7B8B'
+                    multiline
+                    maxLength={500}
+                    autoFocus
+                    className='flex-1 bg-black-100 border border-black-200 rounded-lg px-4 py-2 text-white font-pregular text-sm'
+                    style={{ maxHeight: 120 }}
+                  />
+                  <Pressable
+                    onPress={handleSubmit}
+                    disabled={!commentText.trim() || isSubmitting}
+                    className='ml-2 w-10 h-10 rounded-lg bg-secondary items-center justify-center'
+                    style={{ opacity: !commentText.trim() || isSubmitting ? 0.4 : 1 }}
+                  >
+                    {isSubmitting ? (
+                      <ActivityIndicator size='small' color='#fff' />
+                    ) : (
+                      <Ionicons name='send' size={18} color='#fff' />
+                    )}
+                  </Pressable>
+                </View>
+              </View>
+            </Animated.View>
+          </KeyboardAvoidingView>
+        </Modal>
+      </SafeAreaView>
+    </SafeAreaProvider>
   )
 }
 

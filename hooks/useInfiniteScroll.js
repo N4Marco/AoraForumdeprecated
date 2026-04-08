@@ -115,7 +115,8 @@ const useInfiniteScroll = (fetchFn, options = {}) => {
     hasMore,
     error,
     loadMore,
-    reset: loadInitial
+    reset: loadInitial,
+    prependItem: (item) => setPosts((prev) => [item, ...prev])
   }
 }
 

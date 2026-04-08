@@ -1,6 +1,7 @@
 import {
   Query,
   databaseId,
+  executePostsFunction,
   tablesDB,
   commentsPublicCollectionId
 } from '../lib/appwrite.client'
@@ -45,6 +46,31 @@ const SORT_QUERY = {
  *
  * @throws {Error} Re-throws any Appwrite SDK or network error with a logged trace.
  */
+/**
+ * Create a new top-level comment on a post via the posts Appwrite Function.
+ *
+ * @param {object} options
+ * @param {string} options.content  - Plain-text comment body.
+ * @param {string} options.postId  - ID of the post to comment on.
+ * @returns {Promise<import('react-native-appwrite').Models.Document>}
+ */
+export const createComment = async ({ content, postId }) => {
+  logger.info('createComment', { postId })
+  try {
+    const payload = await executePostsFunction(
+      { content, postId },
+      'POST',
+      '/comment/create',
+      { logInternal: false }
+    )
+    logger.info('createComment', 'comment created', { commentId: payload.comment?.$id })
+    return payload.comment
+  } catch (error) {
+    logger.error('createComment', 'failed to create comment', { postId, error })
+    throw error
+  }
+}
+
 export const getComments = async ({
   postId,
   cursor = null,

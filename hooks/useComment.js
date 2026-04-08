@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { getComments } from '../services/comment.service'
+import { createComment, getComments } from '../services/comment.service'
 import useInfiniteScroll from './useInfiniteScroll'
 
 /**
@@ -29,10 +29,30 @@ const useCommentList = (postId) => {
     isLoading,
     isFetchingMore,
     hasMore,
-    loadMore
+    loadMore,
+    prependItem
   } = useInfiniteScroll(fetchFn, { pageSize: 10, deps: [postId, sortOrder] })
 
-  return { comments, isLoading, isFetchingMore, hasMore, loadMore, sortOrder, setSortOrder }
+  /**
+   * Submit a new comment and optimistically prepend it to the list.
+   *
+   * @param {string} content - Plain-text comment body.
+   * @param {{ $id: string, username: string, avatar: string }} user - Current user (for optimistic UI).
+   */
+  const addComment = useCallback(
+    async (content, user) => {
+      const created = await createComment({ content, postId })
+      const optimistic = {
+        ...created,
+        creator: { $id: user.$id, username: user.username, avatar: user.avatar }
+      }
+      prependItem(optimistic)
+      return optimistic
+    },
+    [postId, prependItem]
+  )
+
+  return { comments, isLoading, isFetchingMore, hasMore, loadMore, sortOrder, setSortOrder, addComment }
 }
 
 export default useCommentList
