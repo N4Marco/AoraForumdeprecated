@@ -8,7 +8,6 @@ import {
   account,
   databaseId,
   executeUsersFunction,
-  logAppwriteCall,
   storage,
   storageId,
   tablesDB,
@@ -32,15 +31,11 @@ export const signUp = async (email, password, username) => {
 
     await createClientSession(email, password)
 
-    logAppwriteCall('users.signUp', {
-      message: 'Create user Success'
-    })
+    logger.info('signUp', { user: payload.user })
     return payload.user
   } catch (error) {
-    logAppwriteCall('users.signUp', {
-      error: error.message
-    })
-    throw new Error('Failed to create new user.')
+    logger.error('signUp', { error: error.message })
+    throw error
   }
 }
 
@@ -57,10 +52,8 @@ const registerDeviceForPushNotifications = async () => {
     }
 
   } catch (error) {
-    logAppwriteCall('users.registerDeviceForPushNotifications', {
-      error: error.message
-    })
-    throw new Error('Failed to register device for push notifications.')
+    logger.error('registerDeviceForPushNotifications', { error: error.message })
+    throw error
   }
 }
 
@@ -73,16 +66,12 @@ const createClientSession = async (email, password) => {
 
     await registerDeviceForPushNotifications()
 
-    logAppwriteCall('users.createClientSession', {
-      message: 'Create client session success'
-    })
+    logger.info('createClientSession', { message: 'session created' })
 
     return session
   } catch (error) {
-    logAppwriteCall('users.createClientSession', {
-      error: error.message
-    })
-    throw new Error('Failed to create new session.')
+    logger.error('createClientSession', { error: error.message })
+    throw error
   }
 }
 
@@ -90,16 +79,12 @@ export const signIn = async (email, password) => {
   try {
     const session = await createClientSession(email, password)
 
-    logAppwriteCall('users.signIn', {
-      message: 'Sign in success'
-    })
+    logger.info('signIn', { sessionId: session.$id })
 
     return session
   } catch (error) {
-    logAppwriteCall('users.signIn', {
-      error: error.message
-    })
-    throw new Error('Failed to sign in, please try again')
+    logger.error('signIn', { error: error.message })
+    throw error
   }
 }
 
@@ -107,16 +92,12 @@ export const signOut = async () => {
   try {
     const session = await account.deleteSession({ sessionId: 'current' })
 
-    logAppwriteCall('users.signOut', {
-      message: 'Sign out success'
-    })
+    logger.info('signOut', { message: 'signed out' })
 
     return session
   } catch (error) {
-    logAppwriteCall('users.signOut', {
-      error: error.message
-    })
-    throw new Error('Failed to sign out')
+    logger.error('signOut', { error: error.message })
+    throw error
   }
 }
 
@@ -127,29 +108,23 @@ export async function getAccount(options = {}) {
     const currentAccount = await account.get()
 
     if (logAction) {
-      logAppwriteCall('users.getAccount', {
-        message: 'Get account success'
-      })
+      logger.info('getAccount', { accountId: currentAccount.$id })
     }
 
     return currentAccount
   } catch (error) {
     if (error.code === 401) {
       if (logAction) {
-        logAppwriteCall('users.getAccount', {
-          message: 'No active session'
-        })
+        logger.info('getAccount', 'no active session')
       }
 
       return null
     }
 
     if (logAction) {
-      logAppwriteCall('users.getAccount', {
-        error: error.message
-      })
+      logger.error('getAccount', { error: error.message })
     }
-    throw new Error('Failed to get account')
+    throw error
   }
 }
 
@@ -194,19 +169,15 @@ export const getCurrentUser = async (options = {}) => {
     }
 
     if (logAction) {
-      logAppwriteCall('users.getCurrentUser', {
-        message: 'Get current user success'
-      })
+      logger.info('getCurrentUser', { userId: currentUser.$id })
     }
 
     return currentUser
   } catch (error) {
     if (logAction) {
-      logAppwriteCall('users.getCurrentUser', {
-        error: error.message
-      })
+      logger.error('getCurrentUser', { error: error.message })
     }
-    throw new Error('Failed to get current user')
+    throw error
   }
 }
 
@@ -329,9 +300,7 @@ export const updateProfile = async (input = {}) => {
     )
     const updatedUser = functionPayload?.user ?? null
 
-    logAppwriteCall('users.updateProfile', {
-      message: 'Update profile success'
-    })
+    logger.info('updateProfile', { user: updatedUser })
 
     return updatedUser
   } catch (error) {
@@ -345,7 +314,7 @@ export const updateProfile = async (input = {}) => {
         // no-op: failed cleanup should not hide original update error
       }
     }
-    logger.error('updateProfile', error)
-    throw new Error('Failed to update profile')
+    logger.error('updateProfile', { error: error.message })
+    throw error
   }
 }

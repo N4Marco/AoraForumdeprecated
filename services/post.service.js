@@ -5,7 +5,6 @@ import {
   Role,
   databaseId,
   executePostsFunction,
-  logAppwriteCall,
   postsPublicCollectionId,
   storage,
   storageId,
@@ -114,9 +113,7 @@ const listPublishedPosts = async ({
   })
 
   if (logAction) {
-    logAppwriteCall('posts.listPublishedPosts', {
-      length: response.rows.length
-    })
+    logger.info('listPublishedPosts', { length: response.rows.length })
   }
 
   if (!currentUserId) return response.rows
@@ -143,9 +140,7 @@ const listPendingPosts = async ({
   })
 
   if (logAction) {
-    logAppwriteCall('posts.getPendingPosts', {
-      length: response.rows.length
-    })
+    logger.info('listPendingPosts', { length: response.rows.length })
   }
 
   return { serverPosts: response.rows, total: response.total ?? 0 }
@@ -160,16 +155,12 @@ export const getPostsInHome = async ({ cursor, pageSize, currentUserId } = {}) =
       options: { logAction: false }
     })
 
-    logAppwriteCall('posts.getPostsInHome', {
-      length: serverPosts.length
-    })
+    logger.info('getPostsInHome', { length: serverPosts.length })
 
     return serverPosts
   } catch (error) {
-    logAppwriteCall('posts.getPostsInHome', {
-      error: error.message
-    })
-    throw new Error('Failed to load posts')
+    logger.error('getPostsInHome', { error: error.message })
+    throw error
   }
 }
 
@@ -200,19 +191,15 @@ export const getPostsInProfile = async (
       queries
     })
 
-    logAppwriteCall('posts.getPostsInProfile', {
-      length: response.rows.length
-    })
+    logger.info('getPostsInProfile', { length: response.rows.length })
 
     if (!currentUserId) return response.rows
     const votesMap = await getUserVotesMap(currentUserId)
     logger.debug('getPostsInProfile', 'Merged:', mergeUserVotes(response.rows, votesMap))
     return mergeUserVotes(response.rows, votesMap)
   } catch (error) {
-    logAppwriteCall('posts.getPostsInProfile', {
-      error: error.message
-    })
-    throw new Error('Failed to load user posts')
+    logger.error('getPostsInProfile', { error: error.message })
+    throw error
   }
 }
 
@@ -224,16 +211,12 @@ export const getPendingPosts = async ({ offset = 0, pageSize = 7 } = {}) => {
       options: { logAction: false }
     })
 
-    logAppwriteCall('posts.getPendingPosts', {
-      length: serverPosts.length
-    })
+    logger.info('getPendingPosts', { length: serverPosts.length })
 
     return { serverPosts, total }
   } catch (error) {
-    logAppwriteCall('posts.getPendingPosts', {
-      error: error.message
-    })
-    throw new Error('Failed to get pending posts')
+    logger.error('getPendingPosts', { error: error.message })
+    throw error
   }
 }
 
@@ -261,16 +244,12 @@ export const getPostById = async (postId) => {
       throw new Error('Post not found')
     }
 
-    logAppwriteCall('posts.getPostById', {
-      postId
-    })
+    logger.info('getPostById', { postId })
 
     return row
   } catch (error) {
-    logAppwriteCall('posts.getPostById', {
-      error: error.message
-    })
-    throw new Error('Failed to load post')
+    logger.error('getPostById', { error: error.message })
+    throw error
   }
 }
 
@@ -288,17 +267,12 @@ export const reviewPost = async ({ postId, action }) => {
       }
     )
 
-    logAppwriteCall('posts.reviewPost', {
-      postId,
-      action
-    })
+    logger.info('reviewPost', { message: payload.message })
 
     return payload.message
   } catch (error) {
-    logAppwriteCall('posts.reviewPost', {
-      error: error.message
-    })
-    throw new Error('Failed to review post')
+    logger.error('reviewPost', { error: error.message })
+    throw error
   }
 }
 
@@ -311,16 +285,12 @@ export const deletePost = async ({ postId }) => {
       { logInternal: false }
     )
 
-    logAppwriteCall('posts.deletePost', {
-      postId
-    })
+    logger.info('deletePost', { message: payload.message })
 
     return payload.message
   } catch (error) {
-    logAppwriteCall('posts.deletePost', {
-      error: error.message
-    })
-    throw new Error('Failed to delete post')
+    logger.error('deletePost', { error: error.message })
+    throw error
   }
 }
 
@@ -336,17 +306,12 @@ export const votePost = async ({ postId, action }) => {
       { logInternal: false }
     )
 
-    logAppwriteCall('posts.votePost', {
-      postId,
-      action
-    })
+    logger.info('votePost', { post: payload.post })
 
     return payload.post
   } catch (error) {
-    logAppwriteCall('posts.votePost', {
-      error: error.message
-    })
-    throw new Error('Failed to vote post')
+    logger.error('votePost', { error: error.message })
+    throw error
   }
 }
 
@@ -359,16 +324,12 @@ export const searchPosts = async (key, { currentUserId = null } = {}) => {
       options: { logAction: false }
     })
 
-    logAppwriteCall('posts.searchPosts', {
-      length: serverPosts.length
-    })
+    logger.info('searchPosts', { length: serverPosts.length })
 
     return serverPosts
   } catch (error) {
-    logAppwriteCall('posts.searchPosts', {
-      error: error.message
-    })
-    throw new Error('Failed to search posts')
+    logger.error('searchPosts', { error: error.message })
+    throw error
   }
 }
 
@@ -378,16 +339,12 @@ export const getTopics = async () => {
       databaseId: databaseId,
       tableId: topicsPublicCollectionId
     })
-    logAppwriteCall('posts.getTopics', {
-      length: topics.rows.length
-    })
+    logger.info('getTopics', { length: topics.rows.length })
 
     return topics.rows
   } catch (error) {
-    logAppwriteCall('posts.getTopics', {
-      error: error.message
-    })
-    throw new Error('Failed to fetch topics')
+    logger.error('getTopics', { error: error.message })
+    throw error
   }
 }
 
@@ -529,20 +486,16 @@ const uploadPostMedias = async (medias = [], option = {}) => {
     }
 
     if (logAction) {
-      logAppwriteCall('posts.uploadPostMedias', {
-        length: uploadedUrls.length
-      })
+      logger.info('uploadPostMedias', { length: uploadedUrls.length })
     }
 
     return uploadedUrls
   } catch (error) {
     if (logAction) {
-      logAppwriteCall('posts.uploadPostMedias', {
-        error: error.message
-      })
+      logger.error('uploadPostMedias', { error: error.message })
     }
     await cleanupUploadedPostMedias(uploadedUrls)
-    throw new Error(error.message || 'Failed to upload media')
+    throw error
   }
 }
 
@@ -573,16 +526,12 @@ export const submitPostForReview = async ({
       '/create',
       { logInternal: false }
     )
-    logAppwriteCall('posts.submitPostForReview', {
-      message: payload.message
-    })
+    logger.info('submitPostForReview', { message: payload.message })
 
     return payload.message
   } catch (error) {
-    logAppwriteCall('posts.submitPostForReview', {
-      error: error.message
-    })
+    logger.error('submitPostForReview', { error: error.message })
     await cleanupUploadedPostMedias(uploadedMedias)
-    throw new Error('Failed to submit post for review')
+    throw error
   }
 }

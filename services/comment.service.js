@@ -3,7 +3,7 @@ import {
   databaseId,
   executePostsFunction,
   tablesDB,
-  commentsPublicCollectionId
+  commentsPublicCollectionId,
 } from '../lib/appwrite.client'
 import { createLogger } from '../utils/logger'
 
@@ -63,10 +63,11 @@ export const createComment = async ({ content, postId }) => {
       '/comment/create',
       { logInternal: false }
     )
-    logger.info('createComment', 'comment created', { commentId: payload.comment?.$id })
-    return payload.comment
+
+    logger.info('createComment', { message: payload.message })
+    return payload.message
   } catch (error) {
-    logger.error('createComment', 'failed to create comment', { postId, error })
+    logger.error('createComment', { error: error.message })
     throw error
   }
 }
@@ -108,11 +109,7 @@ export const getComments = async ({
       queries
     })
 
-    logger.info('getComments', `fetched ${response.rows.length} comments`, {
-      postId,
-      sortOrder,
-      total: response.total
-    })
+    logger.info('getComments', { length: response.rows.length })
 
     return response.rows
   } catch (error) {

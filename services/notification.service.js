@@ -1,10 +1,12 @@
 import {
   Query,
   databaseId,
-  logAppwriteCall,
   notificationsCollectionId,
   tablesDB,
 } from '../lib/appwrite.client'
+import { createLogger } from '../utils/logger'
+
+const logger = createLogger('services/notification.service')
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -54,12 +56,12 @@ export async function getNotifications({ userId, filter = 'all', cursor = null, 
       queries,
     })
 
-    logAppwriteCall('notifications.getNotifications', { length: response.rows.length })
+    logger.info('getNotifications', { length: response.rows.length })
 
     return response.rows
   } catch (error) {
-    logAppwriteCall('notifications.getNotifications', { error: error.message })
-    throw new Error('Failed to load notifications')
+    logger.error('getNotifications', { error: error.message })
+    throw error
   }
 }
 
@@ -72,10 +74,10 @@ export async function markNotificationAsRead(notificationId) {
       data: { isRead: true, readAt: new Date().toISOString() },
     })
 
-    logAppwriteCall('notifications.markNotificationAsRead', { notificationId })
+    logger.info('markNotificationAsRead', { notificationId })
   } catch (error) {
-    logAppwriteCall('notifications.markNotificationAsRead', { error: error.message })
-    throw new Error('Failed to mark notification as read')
+    logger.error('markNotificationAsRead', { error: error.message })
+    throw error
   }
 }
 
@@ -100,10 +102,10 @@ export async function markAllNotificationsAsRead(userId) {
       )
     )
 
-    logAppwriteCall('notifications.markAllNotificationsAsRead', { length: unread.rows.length })
+    logger.info('markAllNotificationsAsRead', { length: unread.rows.length })
   } catch (error) {
-    logAppwriteCall('notifications.markAllNotificationsAsRead', { error: error.message })
-    throw new Error('Failed to mark all notifications as read')
+    logger.error('markAllNotificationsAsRead', { error: error.message })
+    throw error
   }
 }
 
