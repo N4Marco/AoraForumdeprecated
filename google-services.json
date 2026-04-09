@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "561265872844",
+    "project_id": "appwriteforum",
+    "storage_bucket": "appwriteforum.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:561265872844:android:d6da176389942cdf2f9769",
+        "android_client_info": {
+          "package_name": "com.n4marco.aoraforum"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCCfs96l2pM5vDFVwjArcMH2M35EUl31i8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

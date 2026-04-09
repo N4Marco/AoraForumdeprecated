@@ -20,6 +20,7 @@ const FILTERS = [
 const useNotificationFeed = () => {
   const { serverUser } = useGlobalContext()
   const userId = serverUser?.$id
+  const authUserId = serverUser?.accountId
 
   const [activeFilter, setActiveFilter] = useState('all')
   // Optimistic read overrides: { [notificationId]: true | false }
@@ -52,7 +53,7 @@ const useNotificationFeed = () => {
   const handleMarkRead = useCallback(async (notificationId) => {
     setReadOverrides((prev) => ({ ...prev, [notificationId]: true }))
     try {
-      await markNotificationAsRead(notificationId)
+      await markNotificationAsRead(notificationId, authUserId)
     } catch (err) {
       logger.error('handleMarkRead', err)
       setReadOverrides((prev) => ({ ...prev, [notificationId]: false }))
@@ -63,7 +64,7 @@ const useNotificationFeed = () => {
     const allOverrides = rawNotifications.reduce((acc, n) => ({ ...acc, [n.$id]: true }), {})
     setReadOverrides((prev) => ({ ...prev, ...allOverrides }))
     try {
-      await markAllNotificationsAsRead(userId)
+      await markAllNotificationsAsRead(userId, authUserId)
     } catch (err) {
       logger.error('handleMarkAllRead', err)
       setReadOverrides((prev) => {

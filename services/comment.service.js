@@ -64,8 +64,8 @@ export const createComment = async ({ content, postId }) => {
       { logInternal: false }
     )
 
-    logger.info('createComment', { message: payload.message })
-    return payload.message
+    logger.info('createComment', { comment: payload.comment })
+    return payload.comment
   } catch (error) {
     logger.error('createComment', { error: error.message })
     throw error

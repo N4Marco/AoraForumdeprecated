@@ -267,9 +267,9 @@ export const reviewPost = async ({ postId, action }) => {
       }
     )
 
-    logger.info('reviewPost', { message: payload.message })
+    logger.info('reviewPost', { post: payload.post })
 
-    return payload.message
+    return payload.post
   } catch (error) {
     logger.error('reviewPost', { error: error.message })
     throw error
@@ -285,9 +285,9 @@ export const deletePost = async ({ postId }) => {
       { logInternal: false }
     )
 
-    logger.info('deletePost', { message: payload.message })
+    logger.info('deletePost', { post: payload.post })
 
-    return payload.message
+    return payload.post
   } catch (error) {
     logger.error('deletePost', { error: error.message })
     throw error
@@ -526,9 +526,9 @@ export const submitPostForReview = async ({
       '/create',
       { logInternal: false }
     )
-    logger.info('submitPostForReview', { message: payload.message })
+    logger.info('submitPostForReview', { post: payload.post })
 
-    return payload.message
+    return payload.post
   } catch (error) {
     logger.error('submitPostForReview', { error: error.message })
     await cleanupUploadedPostMedias(uploadedMedias)

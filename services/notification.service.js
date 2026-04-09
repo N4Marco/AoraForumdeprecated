@@ -1,5 +1,7 @@
 import {
+  Permission,
   Query,
+  Role,
   databaseId,
   notificationsCollectionId,
   tablesDB,
@@ -65,13 +67,17 @@ export async function getNotifications({ userId, filter = 'all', cursor = null, 
   }
 }
 
-export async function markNotificationAsRead(notificationId) {
+export async function markNotificationAsRead(notificationId, authUserId) {
   try {
     await tablesDB.updateRow({
       databaseId,
       tableId: notificationsCollectionId,
       rowId: notificationId,
       data: { isRead: true, readAt: new Date().toISOString() },
+      permissions: [
+        Permission.read(Role.user(authUserId)),
+        Permission.update(Role.user(authUserId)),
+      ],
     })
 
     logger.info('markNotificationAsRead', { notificationId })
@@ -81,7 +87,7 @@ export async function markNotificationAsRead(notificationId) {
   }
 }
 
-export async function markAllNotificationsAsRead(userId) {
+export async function markAllNotificationsAsRead(userId, authUserId) {
   try {
     const unread = await tablesDB.listRows({
       databaseId,
@@ -98,7 +104,16 @@ export async function markAllNotificationsAsRead(userId) {
     const now = new Date().toISOString()
     await Promise.all(
       unread.rows.map((n) =>
-        tablesDB.updateRow({ databaseId, tableId: notificationsCollectionId, rowId: n.$id, data: { isRead: true, readAt: now } })
+        tablesDB.updateRow({ 
+          databaseId, 
+          tableId: notificationsCollectionId, 
+          rowId: n.$id, 
+          data: { isRead: true, readAt: now },
+          permissions: [
+            Permission.read(Role.user(authUserId)),
+            Permission.update(Role.user(authUserId)),
+          ],
+        })
       )
     )
 
@@ -108,6 +123,3 @@ export async function markAllNotificationsAsRead(userId) {
     throw error
   }
 }
-
-
-

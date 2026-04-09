@@ -26,9 +26,9 @@ expo-env.d.ts
 .agents/
 .claude/
 skills-lock.json
-spec.txt
 
-google-services.json
 *.log
 *.pid
 *eslintcache
+
+android/

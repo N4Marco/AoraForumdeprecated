@@ -1,8 +1,9 @@
 import '../assets/styles/global.css'
 
-import { useEffect } from 'react'
-import { SplashScreen, Stack } from 'expo-router'
+import { useEffect, useRef } from 'react'
+import { router, SplashScreen, Stack } from 'expo-router'
 import { useFonts } from 'expo-font'
+import * as Notifications from 'expo-notifications'
 import GlobalProvider from '../hooks/GlobalProvider'
 
 import 'react-native-url-polyfill/auto' //SDK appwrite
@@ -17,7 +18,15 @@ import poppinRegular from '../assets/fonts/Poppins-Regular.ttf'
 import poppinSemiBold from '../assets/fonts/Poppins-SemiBold.ttf'
 import poppinThin from '../assets/fonts/Poppins-Thin.ttf'
 import GlobalToast from '../components/GlobalToast'
-import { registerForPushNotificationsAsync } from '../hooks/useNotification'
+
+const NOTIFICATION_ROUTE = '/(tabs)/notification'
+
+const handleNotificationAction = (response) => {
+  const action = response?.notification?.request?.content?.data?.action
+  if (action === '/notifications') {
+    router.push(NOTIFICATION_ROUTE)
+  }
+}
 
 const RootLayout = () => {
   const [fontsLoaded, error] = useFonts({
@@ -31,6 +40,31 @@ const RootLayout = () => {
     'Poppins-SemiBold': poppinSemiBold,
     'Poppins-Thin': poppinThin
   })
+
+  // Dedup: tranh navigate 2 lan cung 1 notification
+  const handledIdRef = useRef(null)
+
+  const handleOnce = (response) => {
+    const id = response?.notification?.request?.identifier
+    if (!id || handledIdRef.current === id) return
+    handledIdRef.current = id
+    handleNotificationAction(response)
+  }
+
+  // Terminated / Killed: lay response tu lan user tap notification lam app khoi dong
+  const lastResponse = Notifications.useLastNotificationResponse()
+  useEffect(() => {
+    if (!fontsLoaded || !lastResponse) return
+    handleOnce(lastResponse)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastResponse, fontsLoaded])
+
+  // Foreground + Background: user tap notification banner khi app dang chay
+  useEffect(() => {
+    const sub = Notifications.addNotificationResponseReceivedListener(handleOnce)
+    return () => sub.remove()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     if (error) throw error
